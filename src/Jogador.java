@@ -10,6 +10,7 @@ public class Jogador {
     int id;
     String nome;
     DataOutputStream saida;   // para o servidor enviar mensagens a este jogador
+    boolean enviando;         // ja existe um envio de estado em andamento para ele?
 
     double x, y;              // posicao na arena
     int dx, dy;               // direcao do movimento (-1, 0 ou 1)

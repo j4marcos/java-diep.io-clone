@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 //   - main: fica no accept() esperando novos jogadores        (slide Sockets)
 //   - 1 thread virtual por jogador: le os comandos dele       (slide Sockets / Threads Virtuais)
 //   - 1 thread do pool agendado: o "relogio" do jogo          (slide Pool de Threads)
+//   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
 //
 // Como rodar: java -cp out Servidor
 public class Servidor {

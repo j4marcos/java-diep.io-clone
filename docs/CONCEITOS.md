@@ -26,6 +26,7 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Sockets | `Runnable` por cliente, `readUTF`/`writeUTF` | `AtendeJogador` |
 | Sockets | `Socket` cliente | `Cliente.main` |
 | Threads Virtuais | `Thread.startVirtualThread`, uma por jogador | `Servidor.main` |
+| Threads Virtuais | `newVirtualThreadPerTaskExecutor`, uma thread por envio de estado | `Mundo.enviarEstadoParaTodos` |
 | Threads de Plataforma | `Thread.ofPlatform().name(...).start` | `Cliente.main` (thread "leitor") |
 | Pool de Threads | `newScheduledThreadPool` + `scheduleAtFixedRate` | `Servidor.main` (relogio) |
 
@@ -34,7 +35,7 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Assunto | Onde |
 |---|---|
 | `synchronized` em metodos (exclusao mutua) | `Mundo` |
-| bloco `synchronized` com lock curto | `Mundo.enviarEstadoParaTodos` |
+| bloco `synchronized` com lock curto | `Mundo.enviarEstadoParaTodos`, `Mundo.enviar` |
 | `synchronized` entre thread "leitor" e thread do Swing | `TelaJogo.setEstado` / `getEstado` |
 | Swing (janela, desenho, teclado, mouse) | `Cliente.main`, `TelaJogo` |
 | `setTcpNoDelay` (desliga o algoritmo de Nagle) | `AtendeJogador.run`, `Cliente.main` |
