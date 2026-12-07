@@ -20,8 +20,8 @@ public class Servidor {
     public static void main(String[] args) throws IOException {
         Mundo mundo = new Mundo();
 
+        // [CONCEITO: Pool de Threads > newScheduledThreadPool + scheduleAtFixedRate]
         // Relogio do jogo: a cada 33 ms, atualiza o mundo e envia o estado a todos.
-        // scheduleAtFixedRate e do slide "Pool de Threads com Agendamento".
         ScheduledExecutorService relogio = Executors.newScheduledThreadPool(1);
         relogio.scheduleAtFixedRate(() -> {
             // try/catch importante: se uma excecao escapar daqui, o agendador
@@ -34,12 +34,14 @@ public class Servidor {
             }
         }, 0, MS_POR_TICK, TimeUnit.MILLISECONDS);
 
+        // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.
         ServerSocket servidor = new ServerSocket(PORTA);
         System.out.println("Servidor rodando na porta " + PORTA);
 
         while (true) {
             Socket conexao = servidor.accept();
+            // [CONCEITO: Threads Virtuais > Thread.startVirtualThread (uma por jogador)]
             Thread.startVirtualThread(new AtendeJogador(conexao, mundo));
         }
     }

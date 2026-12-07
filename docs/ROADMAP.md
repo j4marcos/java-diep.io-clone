@@ -25,7 +25,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 | | Tarefa | Conceito | Pronto quando |
 |---|---|---|---|
 | [x] | **T01** Roadmap (este arquivo) | - | arquivo na `dev` |
-| [ ] | **T02** Rotulos `[CONCEITO]` no codigo existente + `CONCEITOS.md` | todos | grep lista todos os blocos do MVP |
+| [x] | **T02** Rotulos `[CONCEITO]` no codigo existente + `CONCEITOS.md` | todos | grep lista todos os blocos do MVP |
 
 ## Fase 1 - Rede robusta (base para o resto)
 

@@ -1,0 +1,39 @@
+# Conceitos da disciplina no codigo
+
+Indice dos trechos que demonstram cada conceito. No codigo, cada trecho tem
+um comentario-rotulo; para listar todos:
+
+```bash
+grep -rn "\[CONCEITO\|\[EXTRA" src
+```
+
+Formato do rotulo:
+
+```java
+// [CONCEITO: <slide da disciplina> > <o que e usado>]
+// [EXTRA: <assunto fora dos slides>]
+```
+
+Ao criar um trecho novo que demonstra um conceito, adicione o rotulo no
+codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
+(linhas mudam a cada commit).
+
+## Slides da disciplina
+
+| Slide | O que e usado | Onde |
+|---|---|---|
+| Sockets | `ServerSocket` + `accept` (servidor concorrente) | `Servidor.main` |
+| Sockets | `Runnable` por cliente, `readUTF`/`writeUTF` | `AtendeJogador` |
+| Sockets | `Socket` cliente | `Cliente.main` |
+| Threads Virtuais | `Thread.startVirtualThread`, uma por jogador | `Servidor.main` |
+| Threads de Plataforma | `Thread.ofPlatform().name(...).start` | `Cliente.main` (thread "leitor") |
+| Pool de Threads | `newScheduledThreadPool` + `scheduleAtFixedRate` | `Servidor.main` (relogio) |
+
+## Extras (fora dos slides)
+
+| Assunto | Onde |
+|---|---|
+| `synchronized` em metodos (exclusao mutua) | `Mundo` |
+| bloco `synchronized` com lock curto | `Mundo.enviarEstadoParaTodos` |
+| `synchronized` entre thread "leitor" e thread do Swing | `TelaJogo.setEstado` / `getEstado` |
+| Swing (janela, desenho, teclado, mouse) | `Cliente.main`, `TelaJogo` |

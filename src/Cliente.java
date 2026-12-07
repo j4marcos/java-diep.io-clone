@@ -25,7 +25,7 @@ public class Cliente {
         System.out.print("Seu nome: ");
         String nome = teclado.nextLine();
 
-        // Conecta ao servidor (igual ao HelloClient dos slides)
+        // [CONCEITO: Sockets > Socket cliente (igual ao HelloClient dos slides)]
         Socket socket = new Socket(host, Servidor.PORTA);
         DataInputStream in = new DataInputStream(socket.getInputStream());
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
@@ -35,7 +35,7 @@ public class Cliente {
         int meuId = Integer.parseInt(resposta.substring(3));
         System.out.println("Conectado! Meu id = " + meuId);
 
-        // [EXTRA - Swing] cria a janela com o painel do jogo
+        // [EXTRA: Swing] cria a janela com o painel do jogo
         TelaJogo tela = new TelaJogo(meuId, out);
         JFrame janela = new JFrame("Arena de Tanques - " + nome);
         janela.add(tela);
@@ -45,7 +45,8 @@ public class Cliente {
         janela.setVisible(true);
         tela.requestFocusInWindow(); // para o teclado funcionar
 
-        // Thread que fica recebendo o estado do servidor (slide Threads de Plataforma)
+        // [CONCEITO: Threads de Plataforma > Thread.ofPlatform().name(...).start]
+        // Thread que fica recebendo o estado do servidor.
         Thread.ofPlatform().name("leitor").start(() -> {
             try {
                 while (true) {

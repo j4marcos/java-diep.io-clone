@@ -3,6 +3,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
 
+// [CONCEITO: Sockets > Runnable por cliente + readUTF/writeUTF]
 // Atende UM jogador conectado. Cada jogador ganha a sua propria thread rodando isto
 // (igual ao "Servidor Concorrente" do slide de Sockets: uma classe Runnable por cliente).
 //

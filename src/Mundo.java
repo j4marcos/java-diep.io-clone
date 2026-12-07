@@ -3,7 +3,7 @@ import java.util.ArrayList;
 
 // O estado do jogo: todos os jogadores e todas as balas.
 //
-// [EXTRA - synchronized] Este objeto e acessado por VARIAS threads ao mesmo tempo:
+// [EXTRA: synchronized (exclusao mutua)] Este objeto e acessado por VARIAS threads ao mesmo tempo:
 //   - uma thread virtual por jogador (AtendeJogador), quando chega um comando
 //   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
@@ -118,6 +118,7 @@ public class Mundo {
     public void enviarEstadoParaTodos() {
         String estado;
         ArrayList<Jogador> copia;
+        // [EXTRA: synchronized (bloco)] lock curto: copia dentro, envia fora.
         // Pegamos o texto e uma copia da lista DENTRO do lock...
         synchronized (this) {
             estado = estadoComoTexto();

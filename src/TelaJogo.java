@@ -13,7 +13,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import javax.swing.JPanel;
 
-// [EXTRA - Swing] Painel que desenha o jogo e le teclado/mouse.
+// [EXTRA: Swing] Painel que desenha o jogo e le teclado/mouse.
 //
 // - JPanel: uma area da janela onde podemos desenhar (metodo paintComponent)
 // - KeyListener: o Java chama keyPressed/keyReleased quando uma tecla e apertada/solta
@@ -40,6 +40,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         addMouseMotionListener(this);
     }
 
+    // [EXTRA: synchronized (estado compartilhado entre 2 threads)]
     // O estado e escrito pela thread "leitor" e lido pela thread do Swing,
     // por isso os dois metodos sao synchronized.
     public synchronized void setEstado(String estado) {
