@@ -1,0 +1,165 @@
+import java.io.IOException;
+import java.util.ArrayList;
+
+// O estado do jogo: todos os jogadores e todas as balas.
+//
+// [EXTRA - synchronized] Este objeto e acessado por VARIAS threads ao mesmo tempo:
+//   - uma thread virtual por jogador (AtendeJogador), quando chega um comando
+//   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
+// Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
+// pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
+public class Mundo {
+    public static final int LARGURA = 800;
+    public static final int ALTURA = 600;
+    public static final int TEMPO_RECARGA = 10; // ticks entre um tiro e outro
+
+    private ArrayList<Jogador> jogadores = new ArrayList<>();
+    private ArrayList<Bala> balas = new ArrayList<>();
+    private int proximoId = 1;
+
+    // ---------- chamados pelas threads dos jogadores (AtendeJogador) ----------
+
+    public synchronized int novoId() {
+        int id = proximoId;
+        proximoId++;
+        return id;
+    }
+
+    public synchronized void adicionar(Jogador j) {
+        renascer(j);
+        jogadores.add(j);
+    }
+
+    public synchronized void remover(Jogador j) {
+        jogadores.remove(j);
+    }
+
+    public synchronized void mover(Jogador j, int dx, int dy) {
+        j.dx = dx;
+        j.dy = dy;
+    }
+
+    public synchronized void mirar(Jogador j, int mouseX, int mouseY) {
+        j.angulo = Math.atan2(mouseY - j.y, mouseX - j.x);
+    }
+
+    public synchronized void atirar(Jogador j, boolean atirando) {
+        j.atirando = atirando;
+    }
+
+    public synchronized int quantidadeDeJogadores() {
+        return jogadores.size();
+    }
+
+    // ---------- chamados pela thread do relogio (Servidor) ----------
+
+    // Avanca o jogo em 1 tick: move tanques, cria tiros, move balas, verifica acertos.
+    public synchronized void atualizar() {
+        for (Jogador j : jogadores) {
+            // movimento, sem deixar sair da arena
+            j.x = limitar(j.x + j.dx * Jogador.VELOCIDADE, Jogador.RAIO, LARGURA - Jogador.RAIO);
+            j.y = limitar(j.y + j.dy * Jogador.VELOCIDADE, Jogador.RAIO, ALTURA - Jogador.RAIO);
+
+            // tiro (so se a recarga terminou)
+            if (j.recarga > 0) {
+                j.recarga--;
+            }
+            if (j.atirando && j.recarga == 0) {
+                double pontaX = j.x + Math.cos(j.angulo) * Jogador.RAIO * 1.5;
+                double pontaY = j.y + Math.sin(j.angulo) * Jogador.RAIO * 1.5;
+                balas.add(new Bala(pontaX, pontaY, j.angulo, j.id));
+                j.recarga = TEMPO_RECARGA;
+            }
+        }
+
+        // Percorremos de tras para frente para poder remover da lista sem pular ninguem.
+        for (int i = balas.size() - 1; i >= 0; i--) {
+            Bala b = balas.get(i);
+            b.x += b.vx;
+            b.y += b.vy;
+            b.tempoRestante--;
+
+            boolean remover = b.tempoRestante <= 0
+                    || b.x < 0 || b.x > LARGURA || b.y < 0 || b.y > ALTURA;
+
+            for (Jogador j : jogadores) {
+                if (remover) break;
+                if (j.id != b.donoId && distancia(b.x, b.y, j.x, j.y) < Jogador.RAIO + Bala.RAIO) {
+                    j.vida -= Bala.DANO;
+                    if (j.vida <= 0) {
+                        darPontoPara(b.donoId);
+                        renascer(j);
+                    }
+                    remover = true;
+                }
+            }
+
+            if (remover) {
+                balas.remove(i);
+            }
+        }
+    }
+
+    // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
+    //   ESTADO;J,id,x,y,angulo,vida,pontos,nome;J,...;B,x,y;B,...
+    public synchronized String estadoComoTexto() {
+        String texto = "ESTADO";
+        for (Jogador j : jogadores) {
+            texto += ";J," + j.id + "," + (int) j.x + "," + (int) j.y + "," + j.angulo
+                    + "," + j.vida + "," + j.pontos + "," + j.nome;
+        }
+        for (Bala b : balas) {
+            texto += ";B," + (int) b.x + "," + (int) b.y;
+        }
+        return texto;
+    }
+
+    // Envia o estado para todos os jogadores.
+    public void enviarEstadoParaTodos() {
+        String estado;
+        ArrayList<Jogador> copia;
+        // Pegamos o texto e uma copia da lista DENTRO do lock...
+        synchronized (this) {
+            estado = estadoComoTexto();
+            copia = new ArrayList<>(jogadores);
+        }
+        // ...e enviamos FORA do lock. Assim, se a rede de um jogador estiver lenta,
+        // as outras threads nao ficam paradas esperando o lock.
+        for (Jogador j : copia) {
+            try {
+                j.saida.writeUTF(estado);
+            } catch (IOException e) {
+                // Conexao caiu. Nao fazemos nada aqui: a thread AtendeJogador desse
+                // jogador tambem vai receber erro na leitura e vai remove-lo.
+            }
+        }
+    }
+
+    // ---------- ajudantes (privados: so chamados de dentro de metodos synchronized) ----------
+
+    private void darPontoPara(int id) {
+        for (Jogador j : jogadores) {
+            if (j.id == id) {
+                j.pontos++;
+            }
+        }
+    }
+
+    private void renascer(Jogador j) {
+        j.x = Jogador.RAIO + Math.random() * (LARGURA - 2 * Jogador.RAIO);
+        j.y = Jogador.RAIO + Math.random() * (ALTURA - 2 * Jogador.RAIO);
+        j.vida = Jogador.VIDA_MAXIMA;
+    }
+
+    private static double limitar(double valor, double min, double max) {
+        if (valor < min) return min;
+        if (valor > max) return max;
+        return valor;
+    }
+
+    private static double distancia(double x1, double y1, double x2, double y2) {
+        double dx = x1 - x2;
+        double dy = y1 - y2;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+}
