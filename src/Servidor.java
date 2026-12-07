@@ -23,7 +23,10 @@ public class Servidor {
 
         // [CONCEITO: Pool de Threads > newScheduledThreadPool + scheduleAtFixedRate]
         // Relogio do jogo: a cada 33 ms, atualiza o mundo e envia o estado a todos.
-        ScheduledExecutorService relogio = Executors.newScheduledThreadPool(1);
+        // A fabrica de threads (ThreadFactory) so serve para a thread do pool se
+        // chamar "relogio" nos logs, em vez de "pool-1-thread-1".
+        ScheduledExecutorService relogio = Executors.newScheduledThreadPool(1,
+                Thread.ofPlatform().name("relogio").factory());
         relogio.scheduleAtFixedRate(() -> {
             // try/catch importante: se uma excecao escapar daqui, o agendador
             // cancela a tarefa em silencio e o jogo "congela".
@@ -40,10 +43,14 @@ public class Servidor {
         ServerSocket servidor = new ServerSocket(PORTA);
         System.out.println("Servidor rodando na porta " + PORTA);
 
+        // [CONCEITO: Threads Virtuais > Thread.Builder (ofVirtual + name)]
+        // Construtor de threads virtuais com nome numerado: conexao-1, conexao-2, ...
+        Thread.Builder construtor = Thread.ofVirtual().name("conexao-", 1);
+
         while (true) {
             Socket conexao = servidor.accept();
-            // [CONCEITO: Threads Virtuais > Thread.startVirtualThread (uma por jogador)]
-            Thread.startVirtualThread(new AtendeJogador(conexao, mundo));
+            // [CONCEITO: Threads Virtuais > uma thread virtual por jogador]
+            construtor.start(new AtendeJogador(conexao, mundo));
         }
     }
 }

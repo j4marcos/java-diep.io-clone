@@ -34,7 +34,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 | [x] | **T03** Desligar o algoritmo de Nagle (`setTcpNoDelay`) no servidor e no cliente | Sockets | movimento sem "engasgos" na rede local |
 | [x] | **T04** Saida limpa: cliente envia `SAIR` ao fechar a janela | Sockets | servidor loga a saida sem depender de `IOException` |
 | [x] | **T05** Envio de estado sem bloquear o relogio: cada envio roda em uma thread virtual (`newVirtualThreadPerTaskExecutor`), no maximo um por jogador; cliente lento perde quadros em vez de travar todos | Threads Virtuais | um cliente travado nao congela o jogo dos outros |
-| [ ] | **T06** Threads com nome (`Thread.ofVirtual().name("jogador-", n)`, relogio nomeado) | Threads Virtuais (`Thread.Builder`) | `Thread.currentThread()` mostra nomes legiveis nos logs |
+| [x] | **T06** Threads com nome (`Thread.ofVirtual().name("conexao-", 1)`, relogio nomeado) | Threads Virtuais (`Thread.Builder`) | `Thread.currentThread()` mostra nomes legiveis nos logs |
 
 ## Fase 2 - Jogo divertido
 

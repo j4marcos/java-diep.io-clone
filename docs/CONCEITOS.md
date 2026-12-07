@@ -25,10 +25,11 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Sockets | `ServerSocket` + `accept` (servidor concorrente) | `Servidor.main` |
 | Sockets | `Runnable` por cliente, `readUTF`/`writeUTF` | `AtendeJogador` |
 | Sockets | `Socket` cliente | `Cliente.main` |
-| Threads Virtuais | `Thread.startVirtualThread`, uma por jogador | `Servidor.main` |
+| Threads Virtuais | `Thread.Builder` (`ofVirtual().name("conexao-", 1)`), uma thread por jogador | `Servidor.main` |
+| Threads Virtuais | thread portadora visivel no log (`VirtualThread[#69,conexao-20]/runnable@ForkJoinPool-1-worker-20`) | `AtendeJogador.run` (log de entrada) |
 | Threads Virtuais | `newVirtualThreadPerTaskExecutor`, uma thread por envio de estado | `Mundo.enviarEstadoParaTodos` |
 | Threads de Plataforma | `Thread.ofPlatform().name(...).start` | `Cliente.main` (thread "leitor") |
-| Pool de Threads | `newScheduledThreadPool` + `scheduleAtFixedRate` | `Servidor.main` (relogio) |
+| Pool de Threads | `newScheduledThreadPool` + `scheduleAtFixedRate`, thread nomeada via `ThreadFactory` | `Servidor.main` (relogio) |
 
 ## Extras (fora dos slides)
 
