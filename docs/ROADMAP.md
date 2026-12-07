@@ -31,7 +31,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 
 | | Tarefa | Conceito | Pronto quando |
 |---|---|---|---|
-| [ ] | **T03** Desligar o algoritmo de Nagle (`setTcpNoDelay`) no servidor e no cliente | Sockets | movimento sem "engasgos" na rede local |
+| [x] | **T03** Desligar o algoritmo de Nagle (`setTcpNoDelay`) no servidor e no cliente | Sockets | movimento sem "engasgos" na rede local |
 | [ ] | **T04** Saida limpa: cliente envia `SAIR` ao fechar a janela | Sockets | servidor loga a saida sem depender de `IOException` |
 | [ ] | **T05** Uma thread de envio por jogador (produtor-consumidor com `wait`/`notify`): o relogio so deixa o ultimo estado, quem escreve no socket e a thread do jogador | Threads de Plataforma (`wait`/`notify`), Threads Virtuais | um cliente travado nao congela o jogo dos outros |
 | [ ] | **T06** Threads com nome (`Thread.ofVirtual().name("jogador-", n)`, relogio nomeado) | Threads Virtuais (`Thread.Builder`) | `Thread.currentThread()` mostra nomes legiveis nos logs |

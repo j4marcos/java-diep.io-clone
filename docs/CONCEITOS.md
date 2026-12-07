@@ -37,3 +37,4 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | bloco `synchronized` com lock curto | `Mundo.enviarEstadoParaTodos` |
 | `synchronized` entre thread "leitor" e thread do Swing | `TelaJogo.setEstado` / `getEstado` |
 | Swing (janela, desenho, teclado, mouse) | `Cliente.main`, `TelaJogo` |
+| `setTcpNoDelay` (desliga o algoritmo de Nagle) | `AtendeJogador.run`, `Cliente.main` |

@@ -28,6 +28,11 @@ public class AtendeJogador implements Runnable {
     public void run() {
         Jogador jogador = null;
         try {
+            // [EXTRA: opcao TCP_NODELAY do socket (os slides mostram setSoTimeout)]
+            // Desliga o algoritmo de Nagle: sem isso o TCP segura mensagens pequenas
+            // esperando juntar mais dados, e o jogo parece "engasgar".
+            socket.setTcpNoDelay(true);
+
             DataInputStream in = new DataInputStream(socket.getInputStream());
             DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 

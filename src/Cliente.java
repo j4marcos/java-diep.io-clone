@@ -27,6 +27,7 @@ public class Cliente {
 
         // [CONCEITO: Sockets > Socket cliente (igual ao HelloClient dos slides)]
         Socket socket = new Socket(host, Servidor.PORTA);
+        socket.setTcpNoDelay(true); // envia cada comando na hora (ver AtendeJogador)
         DataInputStream in = new DataInputStream(socket.getInputStream());
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 
