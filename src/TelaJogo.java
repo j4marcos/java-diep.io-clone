@@ -51,6 +51,12 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         return estado;
     }
 
+    // Avisa o servidor que o jogador vai sair (chamado ao fechar a janela).
+    // Tambem roda na thread do Swing, entao continua so ela escrevendo no socket.
+    public void avisarSaida() {
+        enviar("SAIR");
+    }
+
     private void enviar(String msg) {
         try {
             out.writeUTF(msg);

@@ -1,3 +1,5 @@
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -43,6 +45,14 @@ public class Cliente {
         janela.pack();
         janela.setResizable(false);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // Ao fechar a janela, manda "SAIR" antes do programa terminar
+        // (o Swing chama windowClosing antes de aplicar o EXIT_ON_CLOSE).
+        janela.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                tela.avisarSaida();
+            }
+        });
         janela.setVisible(true);
         tela.requestFocusInWindow(); // para o teclado funcionar
 
