@@ -1,3 +1,5 @@
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -25,8 +27,9 @@ public class Cliente {
         System.out.print("Seu nome: ");
         String nome = teclado.nextLine();
 
-        // Conecta ao servidor (igual ao HelloClient dos slides)
+        // [CONCEITO: Sockets > Socket cliente (igual ao HelloClient dos slides)]
         Socket socket = new Socket(host, Servidor.PORTA);
+        socket.setTcpNoDelay(true); // envia cada comando na hora (ver AtendeJogador)
         DataInputStream in = new DataInputStream(socket.getInputStream());
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 
@@ -35,17 +38,26 @@ public class Cliente {
         int meuId = Integer.parseInt(resposta.substring(3));
         System.out.println("Conectado! Meu id = " + meuId);
 
-        // [EXTRA - Swing] cria a janela com o painel do jogo
+        // [EXTRA: Swing] cria a janela com o painel do jogo
         TelaJogo tela = new TelaJogo(meuId, out);
         JFrame janela = new JFrame("Arena de Tanques - " + nome);
         janela.add(tela);
         janela.pack();
         janela.setResizable(false);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // Ao fechar a janela, manda "SAIR" antes do programa terminar
+        // (o Swing chama windowClosing antes de aplicar o EXIT_ON_CLOSE).
+        janela.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                tela.avisarSaida();
+            }
+        });
         janela.setVisible(true);
         tela.requestFocusInWindow(); // para o teclado funcionar
 
-        // Thread que fica recebendo o estado do servidor (slide Threads de Plataforma)
+        // [CONCEITO: Threads de Plataforma > Thread.ofPlatform().name(...).start]
+        // Thread que fica recebendo o estado do servidor.
         Thread.ofPlatform().name("leitor").start(() -> {
             try {
                 while (true) {

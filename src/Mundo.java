@@ -1,11 +1,14 @@
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 // O estado do jogo: todos os jogadores e todas as balas.
 //
-// [EXTRA - synchronized] Este objeto e acessado por VARIAS threads ao mesmo tempo:
+// [EXTRA: synchronized (exclusao mutua)] Este objeto e acessado por VARIAS threads ao mesmo tempo:
 //   - uma thread virtual por jogador (AtendeJogador), quando chega um comando
 //   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
+//   - as threads virtuais de envio de estado (ver enviarEstadoParaTodos)
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
 // pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
 public class Mundo {
@@ -16,6 +19,9 @@ public class Mundo {
     private ArrayList<Jogador> jogadores = new ArrayList<>();
     private ArrayList<Bala> balas = new ArrayList<>();
     private int proximoId = 1;
+
+    // Executor que cria uma thread virtual para cada envio de estado.
+    private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
 
     // ---------- chamados pelas threads dos jogadores (AtendeJogador) ----------
 
@@ -115,22 +121,47 @@ public class Mundo {
     }
 
     // Envia o estado para todos os jogadores.
+    //
+    // Problema que isto resolve: writeUTF BLOQUEIA quando o buffer TCP do jogador
+    // enche (cliente travado ou rede lenta). Se o relogio escrevesse direto, um
+    // unico jogador lento congelaria o jogo de todo mundo.
+    //
+    // [CONCEITO: Threads Virtuais > newVirtualThreadPerTaskExecutor]
+    // Cada envio roda em uma thread virtual nova (sao baratas: uma por tarefa).
+    // O relogio so dispara os envios e segue para o proximo tick.
+    //
+    // Regra: no maximo UM envio em andamento por jogador. Se o anterior ainda
+    // nao terminou, este quadro e descartado para ele (o proximo ja e mais novo).
+    // Isso garante que duas threads nunca escrevem no mesmo socket ao mesmo tempo.
     public void enviarEstadoParaTodos() {
         String estado;
-        ArrayList<Jogador> copia;
-        // Pegamos o texto e uma copia da lista DENTRO do lock...
+        ArrayList<Jogador> destinatarios = new ArrayList<>();
+        // [EXTRA: synchronized (bloco)] lock curto: monta tudo dentro, envia fora.
         synchronized (this) {
             estado = estadoComoTexto();
-            copia = new ArrayList<>(jogadores);
+            for (Jogador j : jogadores) {
+                if (!j.enviando) {
+                    j.enviando = true;
+                    destinatarios.add(j);
+                }
+            }
         }
-        // ...e enviamos FORA do lock. Assim, se a rede de um jogador estiver lenta,
-        // as outras threads nao ficam paradas esperando o lock.
-        for (Jogador j : copia) {
-            try {
-                j.saida.writeUTF(estado);
-            } catch (IOException e) {
-                // Conexao caiu. Nao fazemos nada aqui: a thread AtendeJogador desse
-                // jogador tambem vai receber erro na leitura e vai remove-lo.
+        for (Jogador j : destinatarios) {
+            envios.execute(() -> enviar(j, estado));
+        }
+    }
+
+    // Roda em uma thread virtual de "envios". Pode ficar bloqueada no writeUTF
+    // o tempo que for: so este jogador deixa de receber quadros.
+    private void enviar(Jogador j, String estado) {
+        try {
+            j.saida.writeUTF(estado);
+        } catch (IOException e) {
+            // Conexao caiu. Nao fazemos nada aqui: a thread AtendeJogador desse
+            // jogador tambem vai receber erro na leitura e vai remove-lo.
+        } finally {
+            synchronized (this) {
+                j.enviando = false;
             }
         }
     }

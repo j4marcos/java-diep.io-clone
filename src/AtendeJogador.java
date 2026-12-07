@@ -3,11 +3,12 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
 
+// [CONCEITO: Sockets > Runnable por cliente + readUTF/writeUTF]
 // Atende UM jogador conectado. Cada jogador ganha a sua propria thread rodando isto
 // (igual ao "Servidor Concorrente" do slide de Sockets: uma classe Runnable por cliente).
 //
 // Esta thread so LE do socket. Quem ESCREVE o estado do jogo para o jogador
-// e a thread do relogio (Mundo.enviarEstadoParaTodos).
+// sao as threads virtuais de envio (Mundo.enviarEstadoParaTodos).
 //
 // Protocolo (cliente -> servidor), uma mensagem por writeUTF:
 //   NOME fulano      primeira mensagem; o servidor responde "ID n"
@@ -27,6 +28,11 @@ public class AtendeJogador implements Runnable {
     public void run() {
         Jogador jogador = null;
         try {
+            // [EXTRA: opcao TCP_NODELAY do socket (os slides mostram setSoTimeout)]
+            // Desliga o algoritmo de Nagle: sem isso o TCP segura mensagens pequenas
+            // esperando juntar mais dados, e o jogo parece "engasgar".
+            socket.setTcpNoDelay(true);
+
             DataInputStream in = new DataInputStream(socket.getInputStream());
             DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 
@@ -38,7 +44,7 @@ public class AtendeJogador implements Runnable {
             String nome = limparNome(primeira.substring(5));
 
             // 2) Responde com o id ANTES de entrar no mundo (assim so esta thread
-            //    escreve no socket ate aqui; depois, so a thread do relogio escreve)
+            //    escreve no socket ate aqui; depois, so as threads de envio escrevem)
             int id = mundo.novoId();
             out.writeUTF("ID " + id);
 
