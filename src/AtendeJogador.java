@@ -15,6 +15,7 @@ import java.net.Socket;
 //   MOVE dx dy       direcao do movimento, cada um -1, 0 ou 1
 //   MIRA x y         posicao do mouse na arena
 //   ATIRAR 1|0       comecou / parou de atirar
+//   UPGRADE n        gasta 1 ponto de upgrade no atributo n (0 a 3, ver Jogador.UP_*)
 //   SAIR             desconecta (como o "Bye" dos slides)
 public class AtendeJogador implements Runnable {
     private Socket socket;
@@ -64,6 +65,8 @@ public class AtendeJogador implements Runnable {
                     mundo.mirar(jogador, Integer.parseInt(partes[1]), Integer.parseInt(partes[2]));
                 } else if (partes[0].equals("ATIRAR")) {
                     mundo.atirar(jogador, partes[1].equals("1"));
+                } else if (partes[0].equals("UPGRADE")) {
+                    mundo.melhorar(jogador, Integer.parseInt(partes[1]));
                 } else if (partes[0].equals("SAIR")) {
                     break;
                 }

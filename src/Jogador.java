@@ -1,11 +1,23 @@
 import java.io.DataOutputStream;
 
 // Um tanque controlado por um jogador conectado.
-// Esta classe so guarda dados; quem altera esses dados e a classe Mundo.
+// Esta classe so guarda dados (e faz contas simples com eles); quem altera
+// esses dados e a classe Mundo.
 public class Jogador {
     public static final int RAIO = 20;        // tamanho do tanque (pixels)
-    public static final int VELOCIDADE = 4;   // pixels por tick
-    public static final int VIDA_MAXIMA = 100;
+    public static final int VELOCIDADE = 4;   // pixels por tick (sem upgrade)
+    public static final int VIDA_MAXIMA = 100; // (sem upgrade)
+
+    public static final int NIVEL_MAXIMO = 15;
+    public static final int UPGRADE_MAXIMO = 5;  // cada atributo vai de 0 a 5
+
+    // Atributos que podem ser melhorados (indice do vetor "upgrades";
+    // tambem e o numero enviado em "UPGRADE n" e a tecla n+1 no cliente)
+    public static final int UP_RECARGA = 0;
+    public static final int UP_DANO = 1;
+    public static final int UP_VELOCIDADE = 2;
+    public static final int UP_VIDA = 3;
+    public static final String[] NOME_UPGRADE = {"Recarga", "Dano", "Velocidade", "Vida"};
 
     int id;
     String nome;
@@ -20,10 +32,36 @@ public class Jogador {
     int vida = VIDA_MAXIMA;
     int pontos;               // abates (quantos tanques destruiu)
     int xp;                   // experiencia: destruir formas e tanques da XP
+    int nivel = 1;
+    int pontosDeUpgrade;      // ganha 1 a cada nivel; gasta com "UPGRADE n"
+    int[] upgrades = new int[4];
 
     public Jogador(int id, String nome, DataOutputStream saida) {
         this.id = id;
         this.nome = nome;
         this.saida = saida;
+    }
+
+    // XP total necessario para chegar ao nivel n: 0, 20, 60, 120, 200, ...
+    public static int xpParaNivel(int n) {
+        return 10 * n * (n - 1);
+    }
+
+    // ---------- atributos calculados a partir dos upgrades ----------
+
+    int tempoRecarga() {
+        return Mundo.TEMPO_RECARGA - upgrades[UP_RECARGA];        // 10 -> 5 ticks
+    }
+
+    int dano() {
+        return Bala.DANO + upgrades[UP_DANO] * 6;                 // 20 -> 50
+    }
+
+    double velocidade() {
+        return VELOCIDADE + upgrades[UP_VELOCIDADE] * 0.6;       // 4 -> 7 px/tick
+    }
+
+    int vidaMaxima() {
+        return VIDA_MAXIMA + upgrades[UP_VIDA] * 30;              // 100 -> 250
     }
 }

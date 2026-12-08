@@ -79,9 +79,11 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
         for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
 
-        // ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,pontos,xp,nome;...;B,x,y;...
+        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,nome;...;B,x,y;...;EU,...
         String[] itens = getEstado().split(";");
         String placar = "";
+        int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0;
+        int[] meusUpgrades = new int[4];
 
         for (int i = 1; i < itens.length; i++) {
             String[] c = itens[i].split(",");
@@ -105,13 +107,29 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 int y = Integer.parseInt(c[3]);
                 double angulo = Double.parseDouble(c[4]);
                 int vida = Integer.parseInt(c[5]);
-                int pontos = Integer.parseInt(c[6]);
-                int xp = Integer.parseInt(c[7]);
-                String nome = c.length > 8 ? c[8] : "";
-                desenharTanque(g, x, y, angulo, vida, nome, id == meuId);
+                int vidaMax = Integer.parseInt(c[6]);
+                int pontos = Integer.parseInt(c[7]);
+                int xp = Integer.parseInt(c[8]);
+                int nivel = Integer.parseInt(c[9]);
+                String nome = c.length > 10 ? c[10] : "";
+                desenharTanque(g, x, y, angulo, vida, vidaMax, nome + " (nv " + nivel + ")", id == meuId);
                 placar += nome + ": " + xp + " XP, " + pontos + " abates\n";
+                if (id == meuId) {
+                    meuXp = xp;
+                    meuNivel = nivel;
+                }
+
+            } else if (c[0].equals("EU")) {
+                // EU,pontosDeUpgrade,recarga,dano,velocidade,vida (so o meu)
+                meusPontosDeUpgrade = Integer.parseInt(c[1]);
+                for (int k = 0; k < meusUpgrades.length; k++) {
+                    meusUpgrades[k] = Integer.parseInt(c[2 + k]);
+                }
             }
         }
+
+        desenharBarraDeXp(g, meuXp, meuNivel);
+        desenharUpgrades(g, meusPontosDeUpgrade, meusUpgrades);
 
         // placar no canto
         g.setColor(Color.BLACK);
@@ -120,6 +138,48 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (String texto : placar.split("\n")) {
             linha += 16;
             g.drawString(texto, 10, linha);
+        }
+    }
+
+    // Barra de XP embaixo, no centro: quanto falta para o proximo nivel.
+    private void desenharBarraDeXp(Graphics2D g, int xp, int nivel) {
+        int largura = 300, altura = 14;
+        int x = (Mundo.LARGURA - largura) / 2;
+        int y = Mundo.ALTURA - altura - 10;
+
+        double fracao = 1.0; // nivel maximo: barra cheia
+        String texto = "Nivel " + nivel + " (maximo)";
+        if (nivel < Jogador.NIVEL_MAXIMO) {
+            int inicio = Jogador.xpParaNivel(nivel);
+            int fim = Jogador.xpParaNivel(nivel + 1);
+            fracao = (double) (xp - inicio) / (fim - inicio);
+            texto = "Nivel " + nivel + "   " + xp + " / " + fim + " XP";
+        }
+
+        g.setColor(new Color(60, 60, 60));
+        g.fillRoundRect(x, y, largura, altura, altura, altura);
+        g.setColor(new Color(240, 200, 80));
+        g.fillRoundRect(x, y, (int) (largura * fracao), altura, altura, altura);
+        g.setColor(Color.WHITE);
+        g.drawString(texto, x + 10, y + altura - 3);
+    }
+
+    // Painel de upgrades no canto inferior esquerdo: [tecla] nome e 5 quadradinhos.
+    private void desenharUpgrades(Graphics2D g, int pontosDisponiveis, int[] upgrades) {
+        int x = 10;
+        int y = Mundo.ALTURA - 20 - upgrades.length * 18;
+
+        g.setColor(pontosDisponiveis > 0 ? new Color(30, 130, 60) : Color.GRAY);
+        g.drawString("Upgrades: " + pontosDisponiveis + " ponto(s)", x, y);
+
+        for (int i = 0; i < upgrades.length; i++) {
+            int linha = y + 18 * (i + 1);
+            g.setColor(Color.BLACK);
+            g.drawString("[" + (i + 1) + "] " + Jogador.NOME_UPGRADE[i], x, linha);
+            for (int n = 0; n < Jogador.UPGRADE_MAXIMO; n++) {
+                g.setColor(n < upgrades[i] ? new Color(80, 160, 230) : new Color(200, 200, 200));
+                g.fillRect(x + 110 + n * 14, linha - 10, 12, 10);
+            }
         }
     }
 
@@ -157,7 +217,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     }
 
     private void desenharTanque(Graphics2D g, int x, int y, double angulo, int vida,
-                                String nome, boolean souEu) {
+                                int vidaMax, String nome, boolean souEu) {
         int r = Jogador.RAIO;
 
         // canhao: uma linha grossa saindo do centro na direcao do angulo
@@ -180,7 +240,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         g.setColor(Color.RED);
         g.fillRect(x - r, y + r + 6, largura, 5);
         g.setColor(Color.GREEN);
-        g.fillRect(x - r, y + r + 6, largura * vida / Jogador.VIDA_MAXIMA, 5);
+        g.fillRect(x - r, y + r + 6, largura * vida / vidaMax, 5);
 
         // nome em cima
         g.setColor(Color.BLACK);
@@ -192,6 +252,12 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     @Override
     public void keyPressed(KeyEvent e) {
         mudarTecla(e.getKeyCode(), true);
+
+        // teclas 1 a 4: gastar ponto de upgrade (UPGRADE 0 a UPGRADE 3)
+        int tecla = e.getKeyCode();
+        if (tecla >= KeyEvent.VK_1 && tecla <= KeyEvent.VK_4) {
+            enviar("UPGRADE " + (tecla - KeyEvent.VK_1));
+        }
     }
 
     @Override

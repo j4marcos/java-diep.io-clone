@@ -56,6 +56,20 @@ public class Mundo {
         j.atirando = atirando;
     }
 
+    // Gasta 1 ponto de upgrade em um atributo (UP_RECARGA, UP_DANO, ...).
+    // Ignora pedidos invalidos: sem pontos, atributo no maximo ou numero errado.
+    public synchronized void melhorar(Jogador j, int atributo) {
+        if (atributo < 0 || atributo >= j.upgrades.length) return;
+        if (j.pontosDeUpgrade == 0) return;
+        if (j.upgrades[atributo] >= Jogador.UPGRADE_MAXIMO) return;
+
+        j.upgrades[atributo]++;
+        j.pontosDeUpgrade--;
+        if (atributo == Jogador.UP_VIDA) {
+            j.vida += 30; // a vida maxima aumentou: o tanque ganha a diferenca
+        }
+    }
+
     public synchronized int quantidadeDeJogadores() {
         return jogadores.size();
     }
@@ -85,8 +99,8 @@ public class Mundo {
     public synchronized void atualizar() {
         for (Jogador j : jogadores) {
             // movimento, sem deixar sair da arena
-            j.x = limitar(j.x + j.dx * Jogador.VELOCIDADE, Jogador.RAIO, LARGURA - Jogador.RAIO);
-            j.y = limitar(j.y + j.dy * Jogador.VELOCIDADE, Jogador.RAIO, ALTURA - Jogador.RAIO);
+            j.x = limitar(j.x + j.dx * j.velocidade(), Jogador.RAIO, LARGURA - Jogador.RAIO);
+            j.y = limitar(j.y + j.dy * j.velocidade(), Jogador.RAIO, ALTURA - Jogador.RAIO);
 
             // tiro (so se a recarga terminou)
             if (j.recarga > 0) {
@@ -95,8 +109,8 @@ public class Mundo {
             if (j.atirando && j.recarga == 0) {
                 double pontaX = j.x + Math.cos(j.angulo) * Jogador.RAIO * 1.5;
                 double pontaY = j.y + Math.sin(j.angulo) * Jogador.RAIO * 1.5;
-                balas.add(new Bala(pontaX, pontaY, j.angulo, j.id));
-                j.recarga = TEMPO_RECARGA;
+                balas.add(new Bala(pontaX, pontaY, j.angulo, j.id, j.dano()));
+                j.recarga = j.tempoRecarga();
             }
         }
 
@@ -113,10 +127,13 @@ public class Mundo {
             for (Jogador j : jogadores) {
                 if (remover) break;
                 if (j.id != b.donoId && distancia(b.x, b.y, j.x, j.y) < Jogador.RAIO + Bala.RAIO) {
-                    j.vida -= Bala.DANO;
+                    j.vida -= b.dano;
                     if (j.vida <= 0) {
                         Jogador dono = buscar(b.donoId);
-                        if (dono != null) dono.pontos++;
+                        if (dono != null) {
+                            dono.pontos++;
+                            ganharXp(dono, 30 + j.xp / 4); // vale mais abater quem tem mais XP
+                        }
                         renascer(j);
                     }
                     remover = true;
@@ -127,10 +144,10 @@ public class Mundo {
             for (int k = formas.size() - 1; k >= 0 && !remover; k--) {
                 Forma f = formas.get(k);
                 if (distancia(b.x, b.y, f.x, f.y) < Forma.RAIO[f.tipo] + Bala.RAIO) {
-                    f.vida -= Bala.DANO;
+                    f.vida -= b.dano;
                     if (f.vida <= 0) {
                         Jogador dono = buscar(b.donoId);
-                        if (dono != null) dono.xp += Forma.XP[f.tipo];
+                        if (dono != null) ganharXp(dono, Forma.XP[f.tipo]);
                         formas.remove(k);
                     }
                     remover = true;
@@ -144,7 +161,7 @@ public class Mundo {
     }
 
     // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,pontos,xp,nome;...;B,x,y;...
+    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,nome;...;B,x,y;...
     // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
     public synchronized String estadoComoTexto() {
         String texto = "ESTADO";
@@ -154,7 +171,8 @@ public class Mundo {
         }
         for (Jogador j : jogadores) {
             texto += ";J," + j.id + "," + (int) j.x + "," + (int) j.y + "," + j.angulo
-                    + "," + j.vida + "," + j.pontos + "," + j.xp + "," + j.nome;
+                    + "," + j.vida + "," + j.vidaMaxima() + "," + j.pontos + "," + j.xp
+                    + "," + j.nivel + "," + j.nome;
         }
         for (Bala b : balas) {
             texto += ";B," + (int) b.x + "," + (int) b.y;
@@ -176,21 +194,35 @@ public class Mundo {
     // nao terminou, este quadro e descartado para ele (o proximo ja e mais novo).
     // Isso garante que duas threads nunca escrevem no mesmo socket ao mesmo tempo.
     public void enviarEstadoParaTodos() {
-        String estado;
         ArrayList<Jogador> destinatarios = new ArrayList<>();
+        ArrayList<String> mensagens = new ArrayList<>();
         // [EXTRA: synchronized (bloco)] lock curto: monta tudo dentro, envia fora.
         synchronized (this) {
-            estado = estadoComoTexto();
+            String estado = estadoComoTexto();
             for (Jogador j : jogadores) {
                 if (!j.enviando) {
                     j.enviando = true;
                     destinatarios.add(j);
+                    // parte comum + dados que so o proprio jogador precisa ver
+                    mensagens.add(estado + dadosParticulares(j));
                 }
             }
         }
-        for (Jogador j : destinatarios) {
-            envios.execute(() -> enviar(j, estado));
+        for (int i = 0; i < destinatarios.size(); i++) {
+            Jogador j = destinatarios.get(i);
+            String mensagem = mensagens.get(i);
+            envios.execute(() -> enviar(j, mensagem));
         }
+    }
+
+    // Item extra no fim do estado, diferente para cada jogador:
+    //   EU,pontosDeUpgrade,recarga,dano,velocidade,vida   (nivel de cada upgrade)
+    private String dadosParticulares(Jogador j) {
+        String texto = ";EU," + j.pontosDeUpgrade;
+        for (int nivelDoUpgrade : j.upgrades) {
+            texto += "," + nivelDoUpgrade;
+        }
+        return texto;
     }
 
     // Roda em uma thread virtual de "envios". Pode ficar bloqueada no writeUTF
@@ -210,6 +242,15 @@ public class Mundo {
 
     // ---------- ajudantes (privados: so chamados de dentro de metodos synchronized) ----------
 
+    // Soma XP e sobe de nivel quantas vezes der. Cada nivel da 1 ponto de upgrade.
+    private void ganharXp(Jogador j, int quanto) {
+        j.xp += quanto;
+        while (j.nivel < Jogador.NIVEL_MAXIMO && j.xp >= Jogador.xpParaNivel(j.nivel + 1)) {
+            j.nivel++;
+            j.pontosDeUpgrade++;
+        }
+    }
+
     // Procura um jogador pelo id (pode ter saido do jogo: devolve null).
     private Jogador buscar(int id) {
         for (Jogador j : jogadores) {
@@ -223,7 +264,7 @@ public class Mundo {
     private void renascer(Jogador j) {
         j.x = Jogador.RAIO + Math.random() * (LARGURA - 2 * Jogador.RAIO);
         j.y = Jogador.RAIO + Math.random() * (ALTURA - 2 * Jogador.RAIO);
-        j.vida = Jogador.VIDA_MAXIMA;
+        j.vida = j.vidaMaxima();
     }
 
     private static double limitar(double valor, double min, double max) {
