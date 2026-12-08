@@ -11,6 +11,7 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import javax.swing.JPanel;
 
 // [EXTRA: Swing] Painel que desenha o jogo e le teclado/mouse.
@@ -78,9 +79,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
         for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
 
-        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...;EU,...
+        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,...;K,...;EU,...
         String[] itens = getEstado().split(";");
-        String placar = "";
+        ArrayList<String[]> placar = new ArrayList<>();   // itens J, para ordenar depois
+        ArrayList<String> avisos = new ArrayList<>();     // itens K
         int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0, minhaClasse = Jogador.BASICO;
         int[] meusUpgrades = new int[4];
 
@@ -114,12 +116,15 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 String nome = c.length > 11 ? c[11] : "";
                 desenharTanque(g, x, y, angulo, classe, vida, vidaMax,
                         nome + " (nv " + nivel + ")", id == meuId);
-                placar += nome + ": " + xp + " XP, " + pontos + " abates\n";
+                placar.add(c);
                 if (id == meuId) {
                     meuXp = xp;
                     meuNivel = nivel;
                     minhaClasse = classe;
                 }
+
+            } else if (c[0].equals("K")) {
+                avisos.add(c[1]);
 
             } else if (c[0].equals("EU")) {
                 // EU,pontosDeUpgrade,recarga,dano,velocidade,vida (so o meu)
@@ -136,13 +141,46 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             desenharEscolhaDeClasse(g);
         }
 
-        // placar no canto
+        desenharPlacar(g, placar);
+        desenharAvisos(g, avisos);
+    }
+
+    // Top 5 por XP no canto superior direito. Se eu nao estiver no top 5,
+    // aparece uma linha extra com a minha posicao.
+    private void desenharPlacar(Graphics2D g, ArrayList<String[]> placar) {
+        // ordena do maior XP para o menor (campo 8 do item J)
+        placar.sort((a, b) -> Integer.parseInt(b[8]) - Integer.parseInt(a[8]));
+
+        int x = Mundo.LARGURA - 190;
+        int linhas = Math.min(5, placar.size()) + 2;
+        g.setColor(new Color(0, 0, 0, 60));   // fundo preto transparente
+        g.fillRoundRect(x - 10, 6, 190, linhas * 16 + 4, 10, 10);
+
         g.setColor(Color.BLACK);
-        int linha = 20;
-        g.drawString("PLACAR", 10, linha);
-        for (String texto : placar.split("\n")) {
+        g.drawString("TOP 5", x, 22);
+        int linha = 22;
+        for (int i = 0; i < placar.size(); i++) {
+            String[] c = placar.get(i);
+            boolean souEu = Integer.parseInt(c[1]) == meuId;
+            if (i >= 5 && !souEu) continue;      // fora do top 5: so mostra a minha linha
+
+            String nome = c.length > 11 ? c[11] : "";
             linha += 16;
-            g.drawString(texto, 10, linha);
+            g.setColor(souEu ? new Color(30, 130, 60) : Color.BLACK);
+            g.drawString((i + 1) + ". " + nome, x, linha);
+            g.drawString(c[8] + " XP  " + c[7] + " ab.", x + 95, linha);
+        }
+    }
+
+    // Avisos recentes ("A destruiu B") no canto superior esquerdo.
+    private void desenharAvisos(Graphics2D g, ArrayList<String> avisos) {
+        int linha = 20;
+        for (String aviso : avisos) {
+            g.setColor(new Color(0, 0, 0, 60));
+            g.fillRoundRect(6, linha - 13, g.getFontMetrics().stringWidth(aviso) + 12, 18, 8, 8);
+            g.setColor(Color.WHITE);
+            g.drawString(aviso, 12, linha);
+            linha += 22;
         }
     }
 

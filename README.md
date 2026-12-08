@@ -69,10 +69,11 @@ Servidor -> cliente:
 
 ```
 ID 3              resposta ao NOME
-ESTADO;F,...;J,...;B,...;EU,...   ~30x por segundo, itens separados por ";":
+ESTADO;F,...;J,...;B,...;K,...;EU,...   ~30x por segundo, itens separados por ";":
   F,tipo,x,y,vida%                                     forma (0 quadrado, 1 triangulo, 2 pentagono)
   J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome    jogador
   B,x,y                                                bala
+  K,texto                                              aviso recente ("A destruiu B")
   EU,pontosDeUpgrade,recarga,dano,velocidade,vida      so para o proprio jogador
 ```
 

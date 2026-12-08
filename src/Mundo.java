@@ -17,11 +17,26 @@ public class Mundo {
     public static final int ALTURA = 600;
     public static final int TEMPO_RECARGA = 10; // ticks entre um tiro e outro
     public static final int MAX_FORMAS = 30;
+    public static final int DURACAO_EVENTO = 150; // ticks que um aviso fica na tela (~5 s)
+    public static final int MAX_EVENTOS = 5;
+
+    // Um aviso curto mostrado a todos por alguns segundos ("A destruiu B").
+    private static class Evento {
+        String texto;
+        int expiraNoTick;
+
+        Evento(String texto, int expiraNoTick) {
+            this.texto = texto;
+            this.expiraNoTick = expiraNoTick;
+        }
+    }
 
     private ArrayList<Jogador> jogadores = new ArrayList<>();
     private ArrayList<Bala> balas = new ArrayList<>();
     private ArrayList<Forma> formas = new ArrayList<>();
+    private ArrayList<Evento> eventos = new ArrayList<>();
     private int proximoId = 1;
+    private int tick;             // quantos ticks o jogo ja rodou
 
     // Executor que cria uma thread virtual para cada envio de estado.
     private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
@@ -37,10 +52,12 @@ public class Mundo {
     public synchronized void adicionar(Jogador j) {
         renascer(j);
         jogadores.add(j);
+        anunciar(j.nome + " entrou");
     }
 
     public synchronized void remover(Jogador j) {
         jogadores.remove(j);
+        anunciar(j.nome + " saiu");
     }
 
     public synchronized void mover(Jogador j, int dx, int dy) {
@@ -62,6 +79,7 @@ public class Mundo {
         if (j.nivel < Jogador.NIVEL_CLASSE) return;
         if (classe < Jogador.DUPLO || classe > Jogador.METRALHADORA) return;
         j.classe = classe;
+        anunciar(j.nome + " virou " + Jogador.NOME_CLASSE[classe]);
     }
 
     // Gasta 1 ponto de upgrade em um atributo (UP_RECARGA, UP_DANO, ...).
@@ -105,6 +123,15 @@ public class Mundo {
 
     // Avanca o jogo em 1 tick: move tanques, cria tiros, move balas, verifica acertos.
     public synchronized void atualizar() {
+        tick++;
+
+        // avisos antigos saem da tela (de tras para frente para poder remover)
+        for (int i = eventos.size() - 1; i >= 0; i--) {
+            if (eventos.get(i).expiraNoTick <= tick) {
+                eventos.remove(i);
+            }
+        }
+
         for (Jogador j : jogadores) {
             // movimento, sem deixar sair da arena
             j.x = limitar(j.x + j.dx * j.velocidade(), Jogador.RAIO, LARGURA - Jogador.RAIO);
@@ -139,6 +166,7 @@ public class Mundo {
                         if (dono != null) {
                             dono.pontos++;
                             ganharXp(dono, 30 + j.xp / 4); // vale mais abater quem tem mais XP
+                            anunciar(dono.nome + " destruiu " + j.nome);
                         }
                         renascer(j);
                     }
@@ -196,7 +224,7 @@ public class Mundo {
     }
 
     // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...
+    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...;K,texto;...
     // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
     public synchronized String estadoComoTexto() {
         String texto = "ESTADO";
@@ -211,6 +239,9 @@ public class Mundo {
         }
         for (Bala b : balas) {
             texto += ";B," + (int) b.x + "," + (int) b.y;
+        }
+        for (Evento e : eventos) {
+            texto += ";K," + e.texto;
         }
         return texto;
     }
@@ -276,6 +307,16 @@ public class Mundo {
     }
 
     // ---------- ajudantes (privados: so chamados de dentro de metodos synchronized) ----------
+
+    // Mostra um aviso a todos. Guarda so os ultimos MAX_EVENTOS.
+    // Os nomes ja vem sem ";" e "," (AtendeJogador.limparNome), entao o texto
+    // nao quebra o protocolo.
+    private void anunciar(String texto) {
+        eventos.add(new Evento(texto, tick + DURACAO_EVENTO));
+        if (eventos.size() > MAX_EVENTOS) {
+            eventos.remove(0);
+        }
+    }
 
     // Soma XP e sobe de nivel quantas vezes der. Cada nivel da 1 ponto de upgrade.
     private void ganharXp(Jogador j, int quanto) {
