@@ -11,15 +11,24 @@ import java.util.concurrent.TimeUnit;
 //   - main: fica no accept() esperando novos jogadores        (slide Sockets)
 //   - 1 thread virtual por jogador: le os comandos dele       (slide Sockets / Threads Virtuais)
 //   - 2 threads do pool agendado (agendador-1, agendador-2)   (slide Pool de Threads)
-//     que executam as tarefas periodicas: relogio do jogo e criacao de formas
+//     que executam as tarefas agendadas: relogio do jogo, criacao de formas
+//     e o fim/inicio das partidas
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
 //
-// Como rodar: java -cp out Servidor
+// Como rodar: java -cp out Servidor          (partidas de 180 s)
+//             java -cp out Servidor 60       (partidas de 60 s, bom para testar)
 public class Servidor {
     public static final int PORTA = 4444;
     public static final int MS_POR_TICK = 33; // ~30 atualizacoes por segundo
 
+    public static final int SEGUNDOS_DE_INTERVALO = 10; // podio entre partidas
+
     public static void main(String[] args) throws IOException {
+        int segundosDePartida = 180;
+        if (args.length > 0) {
+            segundosDePartida = Integer.parseInt(args[0]);
+        }
+
         Mundo mundo = new Mundo();
 
         // [CONCEITO: Pool de Threads > newScheduledThreadPool]
@@ -48,6 +57,10 @@ public class Servidor {
         // "Fixed delay": aqui so importa o intervalo entre uma e outra, nao o ritmo.
         agendador.scheduleWithFixedDelay(mundo::criarForma, 0, 500, TimeUnit.MILLISECONDS);
 
+        // Partidas com tempo: usam schedule() (execucao unica) no mesmo pool.
+        // A primeira partida comeca quando o primeiro jogador entra (AtendeJogador).
+        Partida partida = new Partida(agendador, mundo, segundosDePartida, SEGUNDOS_DE_INTERVALO);
+
         // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.
         ServerSocket servidor = new ServerSocket(PORTA);
@@ -60,7 +73,7 @@ public class Servidor {
         while (true) {
             Socket conexao = servidor.accept();
             // [CONCEITO: Threads Virtuais > uma thread virtual por jogador]
-            construtor.start(new AtendeJogador(conexao, mundo));
+            construtor.start(new AtendeJogador(conexao, mundo, partida));
         }
     }
 }

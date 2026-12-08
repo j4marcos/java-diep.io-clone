@@ -32,6 +32,8 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Pool de Threads | `newScheduledThreadPool` com 2 threads nomeadas via `ThreadFactory` | `Servidor.main` (agendador) |
 | Pool de Threads | `scheduleAtFixedRate` (ritmo constante) | `Servidor.main` (relogio do jogo) |
 | Pool de Threads | `scheduleWithFixedDelay` (intervalo entre execucoes) | `Servidor.main` -> `Mundo.criarForma` |
+| Pool de Threads | `schedule` (execucao unica) encadeado: fim da partida -> inicio da proxima | `Partida.comecar`, `Partida.terminar` |
+| Pool de Threads | `ScheduledFuture.cancel` e por que ele nao para uma tarefa ja iniciada | `Partida.reiniciar`, `Partida.terminar` |
 
 ## Extras (fora dos slides)
 

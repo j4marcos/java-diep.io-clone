@@ -1,5 +1,6 @@
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -79,10 +80,19 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
         for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
 
-        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,...;K,...;EU,...
+        // ESTADO,fase,segundos;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...
+        //   ;B,...;K,...;P,...;EU,...
         String[] itens = getEstado().split(";");
         ArrayList<String[]> placar = new ArrayList<>();   // itens J, para ordenar depois
         ArrayList<String> avisos = new ArrayList<>();     // itens K
+        ArrayList<String[]> podio = new ArrayList<>();    // itens P
+        int segundosParaRenascer = 0;
+        String destruidoPor = "";
+
+        // cabecalho: ESTADO,fase,segundosRestantes
+        String[] cabecalho = itens[0].split(",");
+        boolean emIntervalo = cabecalho.length > 2 && cabecalho[1].equals("1");
+        int segundosRestantes = cabecalho.length > 2 ? Integer.parseInt(cabecalho[2]) : 0;
         int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0, minhaClasse = Jogador.BASICO;
         int[] meusUpgrades = new int[4];
 
@@ -114,8 +124,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 int nivel = Integer.parseInt(c[9]);
                 int classe = Integer.parseInt(c[10]);
                 String nome = c.length > 11 ? c[11] : "";
-                desenharTanque(g, x, y, angulo, classe, vida, vidaMax,
-                        nome + " (nv " + nivel + ")", id == meuId);
+                if (vida > 0) { // tanque destruido (esperando renascer) nao aparece
+                    desenharTanque(g, x, y, angulo, classe, vida, vidaMax,
+                            nome + " (nv " + nivel + ")", id == meuId);
+                }
                 placar.add(c);
                 if (id == meuId) {
                     meuXp = xp;
@@ -126,12 +138,17 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             } else if (c[0].equals("K")) {
                 avisos.add(c[1]);
 
+            } else if (c[0].equals("P")) {
+                podio.add(c);
+
             } else if (c[0].equals("EU")) {
                 // EU,pontosDeUpgrade,recarga,dano,velocidade,vida (so o meu)
                 meusPontosDeUpgrade = Integer.parseInt(c[1]);
                 for (int k = 0; k < meusUpgrades.length; k++) {
                     meusUpgrades[k] = Integer.parseInt(c[2 + k]);
                 }
+                segundosParaRenascer = Integer.parseInt(c[6]);
+                destruidoPor = c.length > 7 ? c[7] : ""; // split descarta o campo vazio no fim
             }
         }
 
@@ -143,6 +160,70 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
         desenharPlacar(g, placar);
         desenharAvisos(g, avisos);
+        desenharRelogio(g, segundosRestantes, emIntervalo);
+
+        if (emIntervalo) {
+            desenharPodio(g, podio, segundosRestantes);
+        } else if (segundosParaRenascer > 0) {
+            desenharTelaDeMorte(g, destruidoPor, segundosParaRenascer);
+        }
+    }
+
+    // Tempo que falta (m:ss) no topo, no centro.
+    private void desenharRelogio(Graphics2D g, int segundos, boolean emIntervalo) {
+        String texto = String.format("%d:%02d", segundos / 60, segundos % 60);
+        if (emIntervalo) texto = "Intervalo";
+        int largura = g.getFontMetrics().stringWidth(texto) + 20;
+        int x = (Mundo.LARGURA - largura) / 2;
+        g.setColor(new Color(0, 0, 0, 60));
+        g.fillRoundRect(x, 6, largura, 22, 10, 10);
+        g.setColor(!emIntervalo && segundos <= 10 ? new Color(200, 30, 30) : Color.BLACK);
+        g.drawString(texto, x + 10, 22);
+    }
+
+    // Escurece a tela e mostra quem destruiu e quanto falta para renascer.
+    private void desenharTelaDeMorte(Graphics2D g, String destruidoPor, int segundos) {
+        g.setColor(new Color(0, 0, 0, 90));
+        g.fillRect(0, 0, Mundo.LARGURA, Mundo.ALTURA);
+        g.setColor(Color.WHITE);
+        String titulo = destruidoPor.isEmpty() ? "Voce foi destruido!"
+                : "Voce foi destruido por " + destruidoPor + "!";
+        Font normal = g.getFont();
+        g.setFont(normal.deriveFont(Font.BOLD, 22f));
+        escreverNoCentro(g, titulo, Mundo.ALTURA / 2 - 10);
+        g.setFont(normal);
+        escreverNoCentro(g, "Renascendo em " + segundos + "...", Mundo.ALTURA / 2 + 18);
+    }
+
+    // Fim de partida: os 3 primeiros e o tempo ate a proxima.
+    private void desenharPodio(Graphics2D g, ArrayList<String[]> podio, int segundos) {
+        int largura = 320, altura = 60 + podio.size() * 22 + 30;
+        int x = (Mundo.LARGURA - largura) / 2;
+        int y = (Mundo.ALTURA - altura) / 2;
+        g.setColor(new Color(30, 30, 30, 225));
+        g.fillRoundRect(x, y, largura, altura, 16, 16);
+
+        g.setColor(Color.WHITE);
+        Font normal = g.getFont();
+        g.setFont(normal.deriveFont(Font.BOLD, 20f));
+        escreverNoCentro(g, "FIM DE PARTIDA", y + 32);
+        g.setFont(normal);
+        Color[] cores = {new Color(240, 200, 80), new Color(200, 200, 200), new Color(205, 130, 70)};
+        int linha = y + 60;
+        for (String[] c : podio) {
+            // P,posicao,nome,xp,abates
+            int posicao = Integer.parseInt(c[1]);
+            g.setColor(cores[posicao - 1]);
+            escreverNoCentro(g, posicao + "o  " + c[2] + "   " + c[3] + " XP, " + c[4] + " abates", linha);
+            linha += 22;
+        }
+        g.setColor(Color.WHITE);
+        escreverNoCentro(g, "Proxima partida em " + segundos + " s", linha + 10);
+    }
+
+    private void escreverNoCentro(Graphics2D g, String texto, int y) {
+        int largura = g.getFontMetrics().stringWidth(texto);
+        g.drawString(texto, (Mundo.LARGURA - largura) / 2, y);
     }
 
     // Top 5 por XP no canto superior direito. Se eu nao estiver no top 5,

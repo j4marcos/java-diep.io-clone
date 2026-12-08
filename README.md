@@ -31,7 +31,8 @@ Precisa de Java 21 ou mais novo (usa threads virtuais).
 javac -d out src/*.java
 
 # terminal 1: servidor
-java -cp out Servidor
+java -cp out Servidor             # partidas de 3 minutos
+java -cp out Servidor 60          # partidas de 60 segundos (bom para testar)
 
 # terminal 2, 3, ...: um cliente por jogador
 java -cp out Cliente              # servidor na mesma maquina
@@ -45,6 +46,7 @@ Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gas
 | Arquivo | O que faz |
 |---|---|
 | `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; pool agendado com o relogio do jogo (`scheduleAtFixedRate`, ~30x por segundo) e a criacao de formas (`scheduleWithFixedDelay`) |
+| `Partida.java` | Tempo das partidas e intervalo com podio, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
 | `AtendeJogador.java` | `Runnable` que le os comandos de um jogador (`readUTF`) |
 | `Mundo.java` | Estado do jogo (jogadores, balas e formas). Metodos `synchronized` porque varias threads mexem nele |
 | `Jogador.java`, `Bala.java`, `Forma.java` | So guardam dados |
@@ -69,12 +71,15 @@ Servidor -> cliente:
 
 ```
 ID 3              resposta ao NOME
-ESTADO;F,...;J,...;B,...;K,...;EU,...   ~30x por segundo, itens separados por ";":
+ESTADO,fase,segundos;F,...;J,...;B,...;K,...;P,...;EU,...   ~30x por segundo, itens separados por ";":
+  ESTADO,fase,segundos                                 fase 0 = jogando, 1 = intervalo; tempo restante
   F,tipo,x,y,vida%                                     forma (0 quadrado, 1 triangulo, 2 pentagono)
   J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome    jogador
   B,x,y                                                bala
   K,texto                                              aviso recente ("A destruiu B")
-  EU,pontosDeUpgrade,recarga,dano,velocidade,vida      so para o proprio jogador
+  P,posicao,nome,xp,abates                             podio (so no intervalo)
+  EU,pontosDeUpgrade,recarga,dano,velocidade,vida,segundosParaRenascer,destruidoPor
+                                                       so para o proprio jogador
 ```
 
 Fora dos slides: **Swing** (janela/desenho/teclado/mouse) e **synchronized** (exclusao mutua).

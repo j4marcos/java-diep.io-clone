@@ -45,6 +45,8 @@ public class Jogador {
     int pontosDeUpgrade;      // ganha 1 a cada nivel; gasta com "UPGRADE n"
     int[] upgrades = new int[4];
     int classe = BASICO;
+    int tempoMorto;           // ticks que faltam para renascer (0 = vivo)
+    String destruidoPor = ""; // quem destruiu este tanque por ultimo
 
     public Jogador(int id, String nome, DataOutputStream saida) {
         this.id = id;

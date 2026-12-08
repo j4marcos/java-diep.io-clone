@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 //   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
 //   - as threads virtuais de envio de estado (ver enviarEstadoParaTodos)
 //   - a tarefa agendada que cria formas (ver criarForma)
+//   - a Partida, quando o tempo acaba (ver comecarPartida / terminarPartida)
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
 // pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
 public class Mundo {
@@ -19,6 +20,7 @@ public class Mundo {
     public static final int MAX_FORMAS = 30;
     public static final int DURACAO_EVENTO = 150; // ticks que um aviso fica na tela (~5 s)
     public static final int MAX_EVENTOS = 5;
+    public static final int TEMPO_RENASCER = 90;  // ticks morto antes de voltar (~3 s)
 
     // Um aviso curto mostrado a todos por alguns segundos ("A destruiu B").
     private static class Evento {
@@ -38,6 +40,11 @@ public class Mundo {
     private int proximoId = 1;
     private int tick;             // quantos ticks o jogo ja rodou
 
+    // Fase da partida (quem muda e a classe Partida, com tarefas agendadas)
+    private boolean emIntervalo;      // true = partida acabou, mostrando o podio
+    private long fimDaEtapa;          // hora (System.currentTimeMillis) em que a fase acaba
+    private String podio = "";        // itens P do protocolo, montados no fim da partida
+
     // Executor que cria uma thread virtual para cada envio de estado.
     private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -49,10 +56,13 @@ public class Mundo {
         return id;
     }
 
-    public synchronized void adicionar(Jogador j) {
+    // Devolve true se o servidor estava vazio (a Partida usa isso para reiniciar).
+    public synchronized boolean adicionar(Jogador j) {
+        boolean estavaVazio = jogadores.isEmpty();
         renascer(j);
         jogadores.add(j);
         anunciar(j.nome + " entrou");
+        return estavaVazio;
     }
 
     public synchronized void remover(Jogador j) {
@@ -100,6 +110,48 @@ public class Mundo {
         return jogadores.size();
     }
 
+    // ---------- chamados pela Partida (tarefas agendadas) ----------
+
+    // Zera todo mundo (XP, nivel, upgrades, classe, abates) e limpa a arena.
+    public synchronized void comecarPartida(int segundos) {
+        emIntervalo = false;
+        fimDaEtapa = System.currentTimeMillis() + segundos * 1000L;
+        podio = "";
+        balas.clear();
+        formas.clear();
+        for (int i = 0; i < MAX_FORMAS / 2; i++) {
+            criarForma(); // metade das formas ja aparece no inicio
+        }
+        for (Jogador j : jogadores) {
+            j.xp = 0;
+            j.nivel = 1;
+            j.pontos = 0;
+            j.pontosDeUpgrade = 0;
+            j.upgrades = new int[4];
+            j.classe = Jogador.BASICO;
+            renascer(j);
+        }
+        anunciar("Nova partida!");
+    }
+
+    // Congela o jogo e monta o podio com os 3 primeiros por XP.
+    public synchronized void terminarPartida(int segundosDeIntervalo) {
+        emIntervalo = true;
+        fimDaEtapa = System.currentTimeMillis() + segundosDeIntervalo * 1000L;
+        balas.clear();
+
+        ArrayList<Jogador> ordem = new ArrayList<>(jogadores);
+        ordem.sort((a, b) -> b.xp - a.xp);
+        podio = "";
+        for (int i = 0; i < ordem.size() && i < 3; i++) {
+            Jogador j = ordem.get(i);
+            podio += ";P," + (i + 1) + "," + j.nome + "," + j.xp + "," + j.pontos;
+        }
+        if (!ordem.isEmpty()) {
+            anunciar(ordem.get(0).nome + " venceu a partida!");
+        }
+    }
+
     // ---------- chamado pela tarefa agendada de formas (Servidor) ----------
 
     // Cria uma forma em um lugar aleatorio, se a arena ainda nao estiver cheia.
@@ -132,7 +184,20 @@ public class Mundo {
             }
         }
 
+        if (emIntervalo) {
+            return; // partida acabou: ninguem se mexe ate a proxima comecar
+        }
+
         for (Jogador j : jogadores) {
+            // tanque destruido: so conta o tempo para renascer
+            if (j.tempoMorto > 0) {
+                j.tempoMorto--;
+                if (j.tempoMorto == 0) {
+                    renascer(j);
+                }
+                continue;
+            }
+
             // movimento, sem deixar sair da arena
             j.x = limitar(j.x + j.dx * j.velocidade(), Jogador.RAIO, LARGURA - Jogador.RAIO);
             j.y = limitar(j.y + j.dy * j.velocidade(), Jogador.RAIO, ALTURA - Jogador.RAIO);
@@ -159,6 +224,7 @@ public class Mundo {
 
             for (Jogador j : jogadores) {
                 if (remover) break;
+                if (j.tempoMorto > 0) continue; // tanque destruido nao leva tiro
                 if (j.id != b.donoId && distancia(b.x, b.y, j.x, j.y) < Jogador.RAIO + Bala.RAIO) {
                     j.vida -= b.dano;
                     if (j.vida <= 0) {
@@ -167,8 +233,10 @@ public class Mundo {
                             dono.pontos++;
                             ganharXp(dono, 30 + j.xp / 4); // vale mais abater quem tem mais XP
                             anunciar(dono.nome + " destruiu " + j.nome);
+                            j.destruidoPor = dono.nome;
                         }
-                        renascer(j);
+                        j.vida = 0;
+                        j.tempoMorto = TEMPO_RENASCER;
                     }
                     remover = true;
                 }
@@ -224,10 +292,15 @@ public class Mundo {
     }
 
     // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...;K,texto;...
+    //   ESTADO,fase,segundosRestantes;F,tipo,x,y,vida%;...
+    //     ;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...
+    //     ;K,texto;...;P,posicao,nome,xp,abates;...
+    // fase: 0 = jogando, 1 = intervalo (podio). Itens P so aparecem no intervalo.
     // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
     public synchronized String estadoComoTexto() {
-        String texto = "ESTADO";
+        long restante = Math.max(0, fimDaEtapa - System.currentTimeMillis());
+        int segundosRestantes = (int) ((restante + 999) / 1000); // arredonda para cima
+        String texto = "ESTADO," + (emIntervalo ? 1 : 0) + "," + segundosRestantes;
         for (Forma f : formas) {
             texto += ";F," + f.tipo + "," + (int) f.x + "," + (int) f.y
                     + "," + (f.vida * 100 / Forma.VIDA[f.tipo]);
@@ -243,6 +316,7 @@ public class Mundo {
         for (Evento e : eventos) {
             texto += ";K," + e.texto;
         }
+        texto += podio;
         return texto;
     }
 
@@ -282,12 +356,14 @@ public class Mundo {
     }
 
     // Item extra no fim do estado, diferente para cada jogador:
-    //   EU,pontosDeUpgrade,recarga,dano,velocidade,vida   (nivel de cada upgrade)
+    //   EU,pontosDeUpgrade,recarga,dano,velocidade,vida,segundosParaRenascer,destruidoPor
     private String dadosParticulares(Jogador j) {
         String texto = ";EU," + j.pontosDeUpgrade;
         for (int nivelDoUpgrade : j.upgrades) {
             texto += "," + nivelDoUpgrade;
         }
+        int segundosParaRenascer = (j.tempoMorto + 29) / 30; // 30 ticks por segundo
+        texto += "," + segundosParaRenascer + "," + j.destruidoPor;
         return texto;
     }
 
@@ -341,6 +417,7 @@ public class Mundo {
         j.x = Jogador.RAIO + Math.random() * (LARGURA - 2 * Jogador.RAIO);
         j.y = Jogador.RAIO + Math.random() * (ALTURA - 2 * Jogador.RAIO);
         j.vida = j.vidaMaxima();
+        j.tempoMorto = 0;
     }
 
     private static double limitar(double valor, double min, double max) {

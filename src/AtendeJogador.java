@@ -21,10 +21,12 @@ import java.net.Socket;
 public class AtendeJogador implements Runnable {
     private Socket socket;
     private Mundo mundo;
+    private Partida partida;
 
-    public AtendeJogador(Socket socket, Mundo mundo) {
+    public AtendeJogador(Socket socket, Mundo mundo, Partida partida) {
         this.socket = socket;
         this.mundo = mundo;
+        this.partida = partida;
     }
 
     public void run() {
@@ -51,7 +53,10 @@ public class AtendeJogador implements Runnable {
             out.writeUTF("ID " + id);
 
             jogador = new Jogador(id, nome, out);
-            mundo.adicionar(jogador);
+            boolean servidorEstavaVazio = mundo.adicionar(jogador);
+            if (servidorEstavaVazio) {
+                partida.reiniciar(); // primeiro jogador: partida comeca do zero para ele
+            }
             System.out.println("[+] " + nome + " (id " + id + ") entrou. Thread: "
                     + Thread.currentThread() + " | jogadores: " + mundo.quantidadeDeJogadores());
 

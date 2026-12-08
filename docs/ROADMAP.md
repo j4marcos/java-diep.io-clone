@@ -44,7 +44,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 | [x] | **T08** XP, niveis e upgrades (teclas 1-4: recarga, dano, velocidade, vida) | - | tanque fica visivelmente mais forte |
 | [x] | **T09** 3 classes de tanque liberadas no nivel 5 (duplo, sniper, metralhadora) | - | escolha de classe muda o jeito de jogar |
 | [x] | **T10** Placar top 5 e kill feed ("A destruiu B") | - | eventos aparecem na tela de todos |
-| [ ] | **T11** Partidas com tempo (3 min), contagem de renascimento e podio | Pool de Threads (`schedule`, `ScheduledFuture.cancel`) | rodada termina e reinicia sozinha |
+| [x] | **T11** Partidas com tempo (3 min), contagem de renascimento e podio | Pool de Threads (`schedule`, `ScheduledFuture.cancel`) | rodada termina e reinicia sozinha |
 
 ## Fase 3 - Vitrine dos conceitos (o que vai para a demo)
 
