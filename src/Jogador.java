@@ -18,7 +18,8 @@ public class Jogador {
     boolean atirando;         // botao do mouse pressionado?
     int recarga;              // ticks que faltam para poder atirar de novo
     int vida = VIDA_MAXIMA;
-    int pontos;
+    int pontos;               // abates (quantos tanques destruiu)
+    int xp;                   // experiencia: destruir formas e tanques da XP
 
     public Jogador(int id, String nome, DataOutputStream saida) {
         this.id = id;

@@ -44,22 +44,33 @@ Controles: **WASD** move, **mouse** mira, **segurar o botao** atira.
 
 | Arquivo | O que faz |
 |---|---|
-| `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; relogio do jogo com `scheduleAtFixedRate` (~30x por segundo) |
+| `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; pool agendado com o relogio do jogo (`scheduleAtFixedRate`, ~30x por segundo) e a criacao de formas (`scheduleWithFixedDelay`) |
 | `AtendeJogador.java` | `Runnable` que le os comandos de um jogador (`readUTF`) |
-| `Mundo.java` | Estado do jogo (jogadores e balas). Metodos `synchronized` porque varias threads mexem nele |
-| `Jogador.java`, `Bala.java` | So guardam dados |
+| `Mundo.java` | Estado do jogo (jogadores, balas e formas). Metodos `synchronized` porque varias threads mexem nele |
+| `Jogador.java`, `Bala.java`, `Forma.java` | So guardam dados |
 | `Cliente.java` | Conecta no servidor; thread "leitor" recebe o estado |
 | `TelaJogo.java` | Janela Swing: desenha o jogo e envia teclado/mouse |
 
 Protocolo (texto, uma mensagem por `writeUTF`):
 
+Cliente -> servidor:
+
 ```
-cliente -> servidor          servidor -> cliente
-NOME fulano                  ID 3
-MOVE dx dy   (-1, 0, 1)      ESTADO;J,id,x,y,angulo,vida,pontos,nome;...;B,x,y;...
-MIRA x y
-ATIRAR 1 | 0
+NOME fulano       primeira mensagem
+MOVE dx dy        direcao, cada um -1, 0 ou 1
+MIRA x y          posicao do mouse
+ATIRAR 1 | 0      comecou / parou de atirar
 SAIR
+```
+
+Servidor -> cliente:
+
+```
+ID 3              resposta ao NOME
+ESTADO;F,...;J,...;B,...   ~30x por segundo, itens separados por ";":
+  F,tipo,x,y,vida%                       forma (0 quadrado, 1 triangulo, 2 pentagono)
+  J,id,x,y,angulo,vida,pontos,xp,nome    jogador
+  B,x,y                                  bala
 ```
 
 Fora dos slides: **Swing** (janela/desenho/teclado/mouse) e **synchronized** (exclusao mutua).

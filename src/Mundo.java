@@ -3,21 +3,24 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-// O estado do jogo: todos os jogadores e todas as balas.
+// O estado do jogo: jogadores, balas e formas.
 //
 // [EXTRA: synchronized (exclusao mutua)] Este objeto e acessado por VARIAS threads ao mesmo tempo:
 //   - uma thread virtual por jogador (AtendeJogador), quando chega um comando
 //   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
 //   - as threads virtuais de envio de estado (ver enviarEstadoParaTodos)
+//   - a tarefa agendada que cria formas (ver criarForma)
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
 // pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
 public class Mundo {
     public static final int LARGURA = 800;
     public static final int ALTURA = 600;
     public static final int TEMPO_RECARGA = 10; // ticks entre um tiro e outro
+    public static final int MAX_FORMAS = 30;
 
     private ArrayList<Jogador> jogadores = new ArrayList<>();
     private ArrayList<Bala> balas = new ArrayList<>();
+    private ArrayList<Forma> formas = new ArrayList<>();
     private int proximoId = 1;
 
     // Executor que cria uma thread virtual para cada envio de estado.
@@ -57,6 +60,25 @@ public class Mundo {
         return jogadores.size();
     }
 
+    // ---------- chamado pela tarefa agendada de formas (Servidor) ----------
+
+    // Cria uma forma em um lugar aleatorio, se a arena ainda nao estiver cheia.
+    // Sorteio: 60% quadrado, 30% triangulo, 10% pentagono.
+    public synchronized void criarForma() {
+        if (formas.size() >= MAX_FORMAS) {
+            return;
+        }
+        double sorteio = Math.random();
+        int tipo = Forma.QUADRADO;
+        if (sorteio > 0.6) tipo = Forma.TRIANGULO;
+        if (sorteio > 0.9) tipo = Forma.PENTAGONO;
+
+        int margem = Forma.RAIO[tipo];
+        double x = margem + Math.random() * (LARGURA - 2 * margem);
+        double y = margem + Math.random() * (ALTURA - 2 * margem);
+        formas.add(new Forma(tipo, x, y));
+    }
+
     // ---------- chamados pela thread do relogio (Servidor) ----------
 
     // Avanca o jogo em 1 tick: move tanques, cria tiros, move balas, verifica acertos.
@@ -93,8 +115,23 @@ public class Mundo {
                 if (j.id != b.donoId && distancia(b.x, b.y, j.x, j.y) < Jogador.RAIO + Bala.RAIO) {
                     j.vida -= Bala.DANO;
                     if (j.vida <= 0) {
-                        darPontoPara(b.donoId);
+                        Jogador dono = buscar(b.donoId);
+                        if (dono != null) dono.pontos++;
                         renascer(j);
+                    }
+                    remover = true;
+                }
+            }
+
+            // de tras para frente de novo: a forma destruida sai da lista
+            for (int k = formas.size() - 1; k >= 0 && !remover; k--) {
+                Forma f = formas.get(k);
+                if (distancia(b.x, b.y, f.x, f.y) < Forma.RAIO[f.tipo] + Bala.RAIO) {
+                    f.vida -= Bala.DANO;
+                    if (f.vida <= 0) {
+                        Jogador dono = buscar(b.donoId);
+                        if (dono != null) dono.xp += Forma.XP[f.tipo];
+                        formas.remove(k);
                     }
                     remover = true;
                 }
@@ -107,12 +144,17 @@ public class Mundo {
     }
 
     // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO;J,id,x,y,angulo,vida,pontos,nome;J,...;B,x,y;B,...
+    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,pontos,xp,nome;...;B,x,y;...
+    // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
     public synchronized String estadoComoTexto() {
         String texto = "ESTADO";
+        for (Forma f : formas) {
+            texto += ";F," + f.tipo + "," + (int) f.x + "," + (int) f.y
+                    + "," + (f.vida * 100 / Forma.VIDA[f.tipo]);
+        }
         for (Jogador j : jogadores) {
             texto += ";J," + j.id + "," + (int) j.x + "," + (int) j.y + "," + j.angulo
-                    + "," + j.vida + "," + j.pontos + "," + j.nome;
+                    + "," + j.vida + "," + j.pontos + "," + j.xp + "," + j.nome;
         }
         for (Bala b : balas) {
             texto += ";B," + (int) b.x + "," + (int) b.y;
@@ -168,12 +210,14 @@ public class Mundo {
 
     // ---------- ajudantes (privados: so chamados de dentro de metodos synchronized) ----------
 
-    private void darPontoPara(int id) {
+    // Procura um jogador pelo id (pode ter saido do jogo: devolve null).
+    private Jogador buscar(int id) {
         for (Jogador j : jogadores) {
             if (j.id == id) {
-                j.pontos++;
+                return j;
             }
         }
+        return null;
     }
 
     private void renascer(Jogador j) {

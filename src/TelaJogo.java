@@ -3,6 +3,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -78,14 +79,21 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
         for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
 
-        // ESTADO;J,id,x,y,angulo,vida,pontos,nome;...;B,x,y;...
+        // ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,pontos,xp,nome;...;B,x,y;...
         String[] itens = getEstado().split(";");
         String placar = "";
 
         for (int i = 1; i < itens.length; i++) {
             String[] c = itens[i].split(",");
 
-            if (c[0].equals("B")) {
+            if (c[0].equals("F")) {
+                int tipo = Integer.parseInt(c[1]);
+                int x = Integer.parseInt(c[2]);
+                int y = Integer.parseInt(c[3]);
+                int vidaPct = Integer.parseInt(c[4]);
+                desenharForma(g, tipo, x, y, vidaPct);
+
+            } else if (c[0].equals("B")) {
                 int x = Integer.parseInt(c[1]);
                 int y = Integer.parseInt(c[2]);
                 g.setColor(new Color(60, 60, 60));
@@ -98,9 +106,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 double angulo = Double.parseDouble(c[4]);
                 int vida = Integer.parseInt(c[5]);
                 int pontos = Integer.parseInt(c[6]);
-                String nome = c.length > 7 ? c[7] : "";
+                int xp = Integer.parseInt(c[7]);
+                String nome = c.length > 8 ? c[8] : "";
                 desenharTanque(g, x, y, angulo, vida, nome, id == meuId);
-                placar += nome + ": " + pontos + "\n";
+                placar += nome + ": " + xp + " XP, " + pontos + " abates\n";
             }
         }
 
@@ -111,6 +120,39 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (String texto : placar.split("\n")) {
             linha += 16;
             g.drawString(texto, 10, linha);
+        }
+    }
+
+    // Cores das formas, pelo tipo: quadrado, triangulo, pentagono
+    private static final Color[] COR_FORMA = {
+        new Color(240, 200, 80), new Color(235, 110, 90), new Color(150, 110, 220)
+    };
+    private static final int[] LADOS_FORMA = {4, 3, 5};
+
+    private void desenharForma(Graphics2D g, int tipo, int x, int y, int vidaPct) {
+        int r = Forma.RAIO[tipo];
+        int lados = LADOS_FORMA[tipo];
+
+        // As formas giram devagar so no desenho: o angulo vem do relogio do
+        // computador (o servidor nem sabe disso). x + y deixa cada uma em uma fase.
+        double giro = System.currentTimeMillis() / 2000.0 + x + y;
+
+        Polygon p = new Polygon();
+        for (int i = 0; i < lados; i++) {
+            double a = giro + i * 2 * Math.PI / lados;
+            p.addPoint((int) (x + Math.cos(a) * r), (int) (y + Math.sin(a) * r));
+        }
+        g.setColor(COR_FORMA[tipo]);
+        g.fillPolygon(p);
+        g.setColor(COR_FORMA[tipo].darker());
+        g.drawPolygon(p);
+
+        // barra de vida so aparece depois do primeiro tiro
+        if (vidaPct < 100) {
+            g.setColor(Color.RED);
+            g.fillRect(x - r, y + r + 4, r * 2, 3);
+            g.setColor(Color.GREEN);
+            g.fillRect(x - r, y + r + 4, r * 2 * vidaPct / 100, 3);
         }
     }
 
