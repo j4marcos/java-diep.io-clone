@@ -19,6 +19,15 @@ public class Jogador {
     public static final int UP_VIDA = 3;
     public static final String[] NOME_UPGRADE = {"Recarga", "Dano", "Velocidade", "Vida"};
 
+    // Classes de tanque. Todo mundo comeca BASICO; no NIVEL_CLASSE escolhe uma
+    // das outras (comando "CLASSE n"), uma vez so.
+    public static final int BASICO = 0;
+    public static final int DUPLO = 1;         // dois canhoes lado a lado
+    public static final int SNIPER = 2;        // tiro lento, forte e de longe
+    public static final int METRALHADORA = 3;  // muitos tiros fracos e espalhados
+    public static final String[] NOME_CLASSE = {"Basico", "Duplo", "Sniper", "Metralhadora"};
+    public static final int NIVEL_CLASSE = 5;
+
     int id;
     String nome;
     DataOutputStream saida;   // para o servidor enviar mensagens a este jogador
@@ -35,6 +44,7 @@ public class Jogador {
     int nivel = 1;
     int pontosDeUpgrade;      // ganha 1 a cada nivel; gasta com "UPGRADE n"
     int[] upgrades = new int[4];
+    int classe = BASICO;
 
     public Jogador(int id, String nome, DataOutputStream saida) {
         this.id = id;
@@ -50,7 +60,10 @@ public class Jogador {
     // ---------- atributos calculados a partir dos upgrades ----------
 
     int tempoRecarga() {
-        return Mundo.TEMPO_RECARGA - upgrades[UP_RECARGA];        // 10 -> 5 ticks
+        int ticks = Mundo.TEMPO_RECARGA - upgrades[UP_RECARGA];   // 10 -> 5 ticks
+        if (classe == SNIPER) ticks = ticks * 2;
+        if (classe == METRALHADORA) ticks = ticks / 2;
+        return ticks;
     }
 
     int dano() {

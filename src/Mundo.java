@@ -56,6 +56,14 @@ public class Mundo {
         j.atirando = atirando;
     }
 
+    // Troca a classe do tanque. So vale uma vez, a partir do NIVEL_CLASSE.
+    public synchronized void escolherClasse(Jogador j, int classe) {
+        if (j.classe != Jogador.BASICO) return;
+        if (j.nivel < Jogador.NIVEL_CLASSE) return;
+        if (classe < Jogador.DUPLO || classe > Jogador.METRALHADORA) return;
+        j.classe = classe;
+    }
+
     // Gasta 1 ponto de upgrade em um atributo (UP_RECARGA, UP_DANO, ...).
     // Ignora pedidos invalidos: sem pontos, atributo no maximo ou numero errado.
     public synchronized void melhorar(Jogador j, int atributo) {
@@ -107,9 +115,7 @@ public class Mundo {
                 j.recarga--;
             }
             if (j.atirando && j.recarga == 0) {
-                double pontaX = j.x + Math.cos(j.angulo) * Jogador.RAIO * 1.5;
-                double pontaY = j.y + Math.sin(j.angulo) * Jogador.RAIO * 1.5;
-                balas.add(new Bala(pontaX, pontaY, j.angulo, j.id, j.dano()));
+                disparar(j);
                 j.recarga = j.tempoRecarga();
             }
         }
@@ -160,8 +166,37 @@ public class Mundo {
         }
     }
 
+    // Cria as balas de um tiro, de acordo com a classe do tanque.
+    private void disparar(Jogador j) {
+        if (j.classe == Jogador.DUPLO) {
+            // dois canhoes paralelos, 8 px para cada lado da mira; cada bala mais fraca
+            double lado = j.angulo + Math.PI / 2;
+            criarBala(j, j.angulo, Math.cos(lado) * 8, Math.sin(lado) * 8, j.dano() * 3 / 4,
+                    Bala.VELOCIDADE, Bala.DURACAO);
+            criarBala(j, j.angulo, -Math.cos(lado) * 8, -Math.sin(lado) * 8, j.dano() * 3 / 4,
+                    Bala.VELOCIDADE, Bala.DURACAO);
+        } else if (j.classe == Jogador.SNIPER) {
+            // mais rapida, mais longe e com o dobro do dano (mas recarga dobrada)
+            criarBala(j, j.angulo, 0, 0, j.dano() * 2, Bala.VELOCIDADE * 1.6, Bala.DURACAO + 10);
+        } else if (j.classe == Jogador.METRALHADORA) {
+            // tiro espalhado: ate 0,2 radiano para cada lado (recarga pela metade)
+            double espalhar = (Math.random() - 0.5) * 0.4;
+            criarBala(j, j.angulo + espalhar, 0, 0, j.dano() * 3 / 5, Bala.VELOCIDADE, Bala.DURACAO);
+        } else {
+            criarBala(j, j.angulo, 0, 0, j.dano(), Bala.VELOCIDADE, Bala.DURACAO);
+        }
+    }
+
+    // Cria uma bala saindo da ponta do canhao (deslocX/deslocY: canhoes laterais).
+    private void criarBala(Jogador j, double angulo, double deslocX, double deslocY,
+                           int dano, double velocidade, int duracao) {
+        double pontaX = j.x + deslocX + Math.cos(angulo) * Jogador.RAIO * 1.5;
+        double pontaY = j.y + deslocY + Math.sin(angulo) * Jogador.RAIO * 1.5;
+        balas.add(new Bala(pontaX, pontaY, angulo, j.id, dano, velocidade, duracao));
+    }
+
     // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,nome;...;B,x,y;...
+    //   ESTADO;F,tipo,x,y,vida%;...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...
     // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
     public synchronized String estadoComoTexto() {
         String texto = "ESTADO";
@@ -172,7 +207,7 @@ public class Mundo {
         for (Jogador j : jogadores) {
             texto += ";J," + j.id + "," + (int) j.x + "," + (int) j.y + "," + j.angulo
                     + "," + j.vida + "," + j.vidaMaxima() + "," + j.pontos + "," + j.xp
-                    + "," + j.nivel + "," + j.nome;
+                    + "," + j.nivel + "," + j.classe + "," + j.nome;
         }
         for (Bala b : balas) {
             texto += ";B," + (int) b.x + "," + (int) b.y;

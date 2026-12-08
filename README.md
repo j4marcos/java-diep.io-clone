@@ -38,7 +38,7 @@ java -cp out Cliente              # servidor na mesma maquina
 java -cp out Cliente 192.168.0.10 # servidor em outra maquina da rede
 ```
 
-Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gasta pontos de upgrade (recarga, dano, velocidade, vida).
+Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gasta pontos de upgrade (recarga, dano, velocidade, vida), **Z/X/C** escolhe a classe no nivel 5 (duplo, sniper, metralhadora).
 
 # Como funciona
 
@@ -61,6 +61,7 @@ MOVE dx dy        direcao, cada um -1, 0 ou 1
 MIRA x y          posicao do mouse
 ATIRAR 1 | 0      comecou / parou de atirar
 UPGRADE n         gasta 1 ponto no atributo n (0 recarga, 1 dano, 2 velocidade, 3 vida)
+CLASSE n          escolhe a classe n a partir do nivel 5 (1 duplo, 2 sniper, 3 metralhadora)
 SAIR
 ```
 
@@ -70,7 +71,7 @@ Servidor -> cliente:
 ID 3              resposta ao NOME
 ESTADO;F,...;J,...;B,...;EU,...   ~30x por segundo, itens separados por ";":
   F,tipo,x,y,vida%                                     forma (0 quadrado, 1 triangulo, 2 pentagono)
-  J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,nome    jogador
+  J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome    jogador
   B,x,y                                                bala
   EU,pontosDeUpgrade,recarga,dano,velocidade,vida      so para o proprio jogador
 ```

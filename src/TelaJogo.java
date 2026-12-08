@@ -1,4 +1,3 @@
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -79,10 +78,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
         for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
 
-        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,nome;...;B,x,y;...;EU,...
+        // ESTADO;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...;EU,...
         String[] itens = getEstado().split(";");
         String placar = "";
-        int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0;
+        int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0, minhaClasse = Jogador.BASICO;
         int[] meusUpgrades = new int[4];
 
         for (int i = 1; i < itens.length; i++) {
@@ -111,12 +110,15 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 int pontos = Integer.parseInt(c[7]);
                 int xp = Integer.parseInt(c[8]);
                 int nivel = Integer.parseInt(c[9]);
-                String nome = c.length > 10 ? c[10] : "";
-                desenharTanque(g, x, y, angulo, vida, vidaMax, nome + " (nv " + nivel + ")", id == meuId);
+                int classe = Integer.parseInt(c[10]);
+                String nome = c.length > 11 ? c[11] : "";
+                desenharTanque(g, x, y, angulo, classe, vida, vidaMax,
+                        nome + " (nv " + nivel + ")", id == meuId);
                 placar += nome + ": " + xp + " XP, " + pontos + " abates\n";
                 if (id == meuId) {
                     meuXp = xp;
                     meuNivel = nivel;
+                    minhaClasse = classe;
                 }
 
             } else if (c[0].equals("EU")) {
@@ -130,6 +132,9 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
         desenharBarraDeXp(g, meuXp, meuNivel);
         desenharUpgrades(g, meusPontosDeUpgrade, meusUpgrades);
+        if (minhaClasse == Jogador.BASICO && meuNivel >= Jogador.NIVEL_CLASSE) {
+            desenharEscolhaDeClasse(g);
+        }
 
         // placar no canto
         g.setColor(Color.BLACK);
@@ -162,6 +167,18 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         g.fillRoundRect(x, y, (int) (largura * fracao), altura, altura, altura);
         g.setColor(Color.WHITE);
         g.drawString(texto, x + 10, y + altura - 3);
+    }
+
+    // Aviso acima da barra de XP: ja pode escolher uma classe.
+    private void desenharEscolhaDeClasse(Graphics2D g) {
+        String texto = "Escolha sua classe:   [Z] Duplo    [X] Sniper    [C] Metralhadora";
+        int largura = g.getFontMetrics().stringWidth(texto) + 20;
+        int x = (Mundo.LARGURA - largura) / 2;
+        int y = Mundo.ALTURA - 60;
+        g.setColor(new Color(30, 130, 60));
+        g.fillRoundRect(x, y, largura, 22, 10, 10);
+        g.setColor(Color.WHITE);
+        g.drawString(texto, x + 10, y + 16);
     }
 
     // Painel de upgrades no canto inferior esquerdo: [tecla] nome e 5 quadradinhos.
@@ -216,17 +233,21 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         }
     }
 
-    private void desenharTanque(Graphics2D g, int x, int y, double angulo, int vida,
-                                int vidaMax, String nome, boolean souEu) {
+    private void desenharTanque(Graphics2D g, int x, int y, double angulo, int classe,
+                                int vida, int vidaMax, String nome, boolean souEu) {
         int r = Jogador.RAIO;
 
-        // canhao: uma linha grossa saindo do centro na direcao do angulo
-        g.setStroke(new BasicStroke(12));
-        g.setColor(Color.GRAY);
-        int pontaX = (int) (x + Math.cos(angulo) * r * 1.6);
-        int pontaY = (int) (y + Math.sin(angulo) * r * 1.6);
-        g.drawLine(x, y, pontaX, pontaY);
-        g.setStroke(new BasicStroke(1));
+        // canhoes: o formato depende da classe (mesmas posicoes de Mundo.disparar)
+        if (classe == Jogador.DUPLO) {
+            desenharCano(g, x, y, angulo, 8, r * 1.9, 10, 10);
+            desenharCano(g, x, y, angulo, -8, r * 1.9, 10, 10);
+        } else if (classe == Jogador.SNIPER) {
+            desenharCano(g, x, y, angulo, 0, r * 2.5, 11, 11);
+        } else if (classe == Jogador.METRALHADORA) {
+            desenharCano(g, x, y, angulo, 0, r * 1.8, 11, 24); // abre na ponta
+        } else {
+            desenharCano(g, x, y, angulo, 0, r * 1.9, 12, 12);
+        }
 
         // corpo: verde se for eu, laranja se for inimigo
         if (souEu) g.setColor(new Color(60, 170, 90));
@@ -247,6 +268,26 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         g.drawString(nome, x - r, y - r - 6);
     }
 
+    // Um cano: retangulo (ou trapezio) girado no angulo da mira.
+    // lado: deslocamento para o lado (canhoes paralelos do Duplo).
+    private void desenharCano(Graphics2D g, int x, int y, double angulo, double lado,
+                              double comprimento, double larguraBase, double larguraPonta) {
+        double frenteX = Math.cos(angulo), frenteY = Math.sin(angulo);
+        double ladoX = -frenteY, ladoY = frenteX;  // perpendicular a mira
+        double baseX = x + ladoX * lado, baseY = y + ladoY * lado;
+        double pontaX = baseX + frenteX * comprimento, pontaY = baseY + frenteY * comprimento;
+
+        Polygon cano = new Polygon();
+        cano.addPoint((int) (baseX + ladoX * larguraBase / 2), (int) (baseY + ladoY * larguraBase / 2));
+        cano.addPoint((int) (pontaX + ladoX * larguraPonta / 2), (int) (pontaY + ladoY * larguraPonta / 2));
+        cano.addPoint((int) (pontaX - ladoX * larguraPonta / 2), (int) (pontaY - ladoY * larguraPonta / 2));
+        cano.addPoint((int) (baseX - ladoX * larguraBase / 2), (int) (baseY - ladoY * larguraBase / 2));
+        g.setColor(Color.GRAY);
+        g.fillPolygon(cano);
+        g.setColor(Color.DARK_GRAY);
+        g.drawPolygon(cano);
+    }
+
     // ===================== TECLADO =====================
 
     @Override
@@ -258,6 +299,11 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         if (tecla >= KeyEvent.VK_1 && tecla <= KeyEvent.VK_4) {
             enviar("UPGRADE " + (tecla - KeyEvent.VK_1));
         }
+
+        // Z, X, C: escolher classe (o servidor ignora se ainda nao pode)
+        if (tecla == KeyEvent.VK_Z) enviar("CLASSE " + Jogador.DUPLO);
+        if (tecla == KeyEvent.VK_X) enviar("CLASSE " + Jogador.SNIPER);
+        if (tecla == KeyEvent.VK_C) enviar("CLASSE " + Jogador.METRALHADORA);
     }
 
     @Override
