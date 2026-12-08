@@ -31,8 +31,9 @@ Precisa de Java 21 ou mais novo (usa threads virtuais).
 javac -d out src/*.java
 
 # terminal 1: servidor
-java -cp out Servidor             # partidas de 3 minutos
+java -cp out Servidor             # partidas de 3 minutos, sala completada com bots ate 3 tanques
 java -cp out Servidor 60          # partidas de 60 segundos (bom para testar)
+java -cp out Servidor 60 6        # 60 segundos e pelo menos 6 tanques (0 = sem bots)
 
 # terminal 2, 3, ...: um cliente por jogador
 java -cp out Cliente              # servidor na mesma maquina
@@ -47,6 +48,8 @@ Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gas
 |---|---|
 | `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; pool agendado com o relogio do jogo (`scheduleAtFixedRate`, ~30x por segundo) e a criacao de formas (`scheduleWithFixedDelay`) |
 | `Partida.java` | Tempo das partidas e intervalo com podio, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
+| `Bot.java` | Tanque controlado pelo computador: uma thread de plataforma que decide a cada 100 ms (`sleep`) e para com `interrupt` |
+| `Bots.java` | Completa a sala com bots: cria (`setDaemon`, `setPriority`) quando falta gente e encerra (`interrupt` + `join`) quando entra um humano |
 | `AtendeJogador.java` | `Runnable` que le os comandos de um jogador (`readUTF`) |
 | `Mundo.java` | Estado do jogo (jogadores, balas e formas). Metodos `synchronized` porque varias threads mexem nele |
 | `Jogador.java`, `Bala.java`, `Forma.java` | So guardam dados |

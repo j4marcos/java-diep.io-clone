@@ -29,6 +29,9 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Threads Virtuais | thread portadora visivel no log (`VirtualThread[#69,conexao-20]/runnable@ForkJoinPool-1-worker-20`) | `AtendeJogador.run` (log de entrada) |
 | Threads Virtuais | `newVirtualThreadPerTaskExecutor`, uma thread por envio de estado | `Mundo.enviarEstadoParaTodos` |
 | Threads de Plataforma | `Thread.ofPlatform().name(...).start` | `Cliente.main` (thread "leitor") |
+| Threads de Plataforma | `new Thread(runnable, nome)`, `setDaemon`, `setPriority(MIN_PRIORITY)` | `Bots.criar` |
+| Threads de Plataforma | laco com `Thread.interrupted()` + `sleep`, saida por `InterruptedException` | `Bot.run` |
+| Threads de Plataforma | `interrupt` + `join(timeout)` + `isAlive` para encerrar um bot | `Bots.encerrarUm` |
 | Pool de Threads | `newScheduledThreadPool` com 2 threads nomeadas via `ThreadFactory` | `Servidor.main` (agendador) |
 | Pool de Threads | `scheduleAtFixedRate` (ritmo constante) | `Servidor.main` (relogio do jogo) |
 | Pool de Threads | `scheduleWithFixedDelay` (intervalo entre execucoes) | `Servidor.main` -> `Mundo.criarForma` |

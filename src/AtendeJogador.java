@@ -22,11 +22,13 @@ public class AtendeJogador implements Runnable {
     private Socket socket;
     private Mundo mundo;
     private Partida partida;
+    private Bots bots;
 
-    public AtendeJogador(Socket socket, Mundo mundo, Partida partida) {
+    public AtendeJogador(Socket socket, Mundo mundo, Partida partida, Bots bots) {
         this.socket = socket;
         this.mundo = mundo;
         this.partida = partida;
+        this.bots = bots;
     }
 
     public void run() {
@@ -57,6 +59,7 @@ public class AtendeJogador implements Runnable {
             if (servidorEstavaVazio) {
                 partida.reiniciar(); // primeiro jogador: partida comeca do zero para ele
             }
+            bots.ajustar(); // entrou um humano: um bot da lugar a ele
             System.out.println("[+] " + nome + " (id " + id + ") entrou. Thread: "
                     + Thread.currentThread() + " | jogadores: " + mundo.quantidadeDeJogadores());
 
@@ -87,6 +90,7 @@ public class AtendeJogador implements Runnable {
             // Sempre executa: tira o jogador do mundo e fecha o socket
             if (jogador != null) {
                 mundo.remover(jogador);
+                bots.ajustar(); // saiu um humano: um bot volta
                 System.out.println("[-] " + jogador.nome + " saiu. | jogadores: "
                         + mundo.quantidadeDeJogadores());
             }

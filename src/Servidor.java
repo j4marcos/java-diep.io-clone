@@ -14,9 +14,11 @@ import java.util.concurrent.TimeUnit;
 //     que executam as tarefas agendadas: relogio do jogo, criacao de formas
 //     e o fim/inicio das partidas
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
+//   - 1 thread de plataforma por bot (bot-1, bot-2, ...)      (slide Threads de Plataforma)
 //
-// Como rodar: java -cp out Servidor          (partidas de 180 s)
+// Como rodar: java -cp out Servidor          (partidas de 180 s, sala completada com 3 bots)
 //             java -cp out Servidor 60       (partidas de 60 s, bom para testar)
+//             java -cp out Servidor 60 6     (60 s e pelo menos 6 tanques; 0 = sem bots)
 public class Servidor {
     public static final int PORTA = 4444;
     public static final int MS_POR_TICK = 33; // ~30 atualizacoes por segundo
@@ -27,6 +29,10 @@ public class Servidor {
         int segundosDePartida = 180;
         if (args.length > 0) {
             segundosDePartida = Integer.parseInt(args[0]);
+        }
+        int minimoDeTanques = 3;
+        if (args.length > 1) {
+            minimoDeTanques = Integer.parseInt(args[1]);
         }
 
         Mundo mundo = new Mundo();
@@ -61,6 +67,10 @@ public class Servidor {
         // A primeira partida comeca quando o primeiro jogador entra (AtendeJogador).
         Partida partida = new Partida(agendador, mundo, segundosDePartida, SEGUNDOS_DE_INTERVALO);
 
+        // Bots completam a sala ate o minimo de tanques (cada um e uma thread).
+        Bots bots = new Bots(mundo, minimoDeTanques);
+        bots.ajustar();
+
         // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.
         ServerSocket servidor = new ServerSocket(PORTA);
@@ -73,7 +83,7 @@ public class Servidor {
         while (true) {
             Socket conexao = servidor.accept();
             // [CONCEITO: Threads Virtuais > uma thread virtual por jogador]
-            construtor.start(new AtendeJogador(conexao, mundo, partida));
+            construtor.start(new AtendeJogador(conexao, mundo, partida, bots));
         }
     }
 }

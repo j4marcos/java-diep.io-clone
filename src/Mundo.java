@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 //   - as threads virtuais de envio de estado (ver enviarEstadoParaTodos)
 //   - a tarefa agendada que cria formas (ver criarForma)
 //   - a Partida, quando o tempo acaba (ver comecarPartida / terminarPartida)
+//   - uma thread de plataforma por bot (ver Bot e escolherAlvo)
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
 // pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
 public class Mundo {
@@ -56,9 +57,9 @@ public class Mundo {
         return id;
     }
 
-    // Devolve true se o servidor estava vazio (a Partida usa isso para reiniciar).
+    // Devolve true se nao havia nenhum humano (a Partida usa isso para reiniciar).
     public synchronized boolean adicionar(Jogador j) {
-        boolean estavaVazio = jogadores.isEmpty();
+        boolean estavaVazio = quantidadeDeHumanos() == 0;
         renascer(j);
         jogadores.add(j);
         anunciar(j.nome + " entrou");
@@ -108,6 +109,54 @@ public class Mundo {
 
     public synchronized int quantidadeDeJogadores() {
         return jogadores.size();
+    }
+
+    public synchronized int quantidadeDeHumanos() {
+        int humanos = 0;
+        for (Jogador j : jogadores) {
+            if (!j.ehBot()) humanos++;
+        }
+        return humanos;
+    }
+
+    // ---------- chamado pelas threads dos bots (Bot) ----------
+
+    // O que o bot deve perseguir: um inimigo vivo a menos de 350 px; se nao
+    // houver, a forma mais proxima. Devolve {alvoX, alvoY, botX, botY}, ou
+    // null se o bot estiver destruido, a partida em intervalo ou nao houver alvo.
+    // Tudo e lido dentro do lock, entao o bot ve um retrato consistente do mundo.
+    public synchronized double[] escolherAlvo(Jogador bot) {
+        if (emIntervalo || bot.tempoMorto > 0 || !jogadores.contains(bot)) {
+            return null;
+        }
+        double melhorX = 0, melhorY = 0;
+        double melhorDistancia = 350;
+        boolean achou = false;
+        for (Jogador j : jogadores) {
+            double d = distancia(bot.x, bot.y, j.x, j.y);
+            if (j != bot && j.tempoMorto == 0 && d < melhorDistancia) {
+                melhorX = j.x;
+                melhorY = j.y;
+                melhorDistancia = d;
+                achou = true;
+            }
+        }
+        if (!achou) {
+            melhorDistancia = Double.MAX_VALUE;
+            for (Forma f : formas) {
+                double d = distancia(bot.x, bot.y, f.x, f.y);
+                if (d < melhorDistancia) {
+                    melhorX = f.x;
+                    melhorY = f.y;
+                    melhorDistancia = d;
+                    achou = true;
+                }
+            }
+        }
+        if (!achou) {
+            return null;
+        }
+        return new double[] {melhorX, melhorY, bot.x, bot.y};
     }
 
     // ---------- chamados pela Partida (tarefas agendadas) ----------
@@ -340,6 +389,7 @@ public class Mundo {
         synchronized (this) {
             String estado = estadoComoTexto();
             for (Jogador j : jogadores) {
+                if (j.ehBot()) continue; // bot nao tem socket: decide pelo escolherAlvo
                 if (!j.enviando) {
                     j.enviando = true;
                     destinatarios.add(j);

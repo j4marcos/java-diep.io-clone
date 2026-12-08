@@ -30,7 +30,7 @@ public class Jogador {
 
     int id;
     String nome;
-    DataOutputStream saida;   // para o servidor enviar mensagens a este jogador
+    DataOutputStream saida;   // para o servidor enviar mensagens (null = bot)
     boolean enviando;         // ja existe um envio de estado em andamento para ele?
 
     double x, y;              // posicao na arena
@@ -52,6 +52,11 @@ public class Jogador {
         this.id = id;
         this.nome = nome;
         this.saida = saida;
+    }
+
+    // Bots nao tem conexao: sao controlados por uma thread do servidor (Bot).
+    boolean ehBot() {
+        return saida == null;
     }
 
     // XP total necessario para chegar ao nivel n: 0, 20, 60, 120, 200, ...

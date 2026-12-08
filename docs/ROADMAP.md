@@ -56,7 +56,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 | [ ] | **T15** Protocolo sem o limite de 64 KB do `writeUTF` (ou limite de entidades) | Sockets | estado com centenas de jogadores nao derruba conexoes |
 | [ ] | **T16** `Enxame N`: N clientes falsos, um por thread virtual; modo `--plataforma` para comparar | Threads Virtuais (`newVirtualThreadPerTaskExecutor`) | 500 conexoes com tick estavel; numeros para o slide |
 | [ ] | **T17** Descoberta de servidor por UDP broadcast ("QUEM?" -> nome, porta, jogadores) | Sockets UDP (`DatagramSocket`, `setSoTimeout`) | cliente acha o servidor sem digitar IP |
-| [ ] | **T18** Bots com IA simples, cada um em uma thread de plataforma | Threads de Plataforma (`setDaemon`, `setPriority`, `sleep`, `interrupt`) | bots jogam e encerram de forma limpa |
+| [x] | **T18** Bots com IA simples, cada um em uma thread de plataforma; completam a sala ate N tanques e dao lugar a humanos | Threads de Plataforma (`setDaemon`, `setPriority`, `sleep`, `interrupt`, `join`) | bots jogam e encerram de forma limpa |
 | [ ] | **T19** "Modo bugado": chave no painel que desliga a exclusao mutua | Introducao (condicao de corrida), EXTRA `synchronized` | erro de concorrencia reproduzivel ao vivo |
 | [ ] | **T20** Encerramento limpo do servidor (`shutdown`, `awaitTermination`, `join`) | Pool de Threads, Threads de Plataforma | Ctrl+C / comando do painel fecha tudo sem travar |
 
