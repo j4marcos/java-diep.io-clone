@@ -22,6 +22,7 @@ public class Bot implements Runnable {
     }
 
     public void run() {
+        jogador.thread = Thread.currentThread();
         mundo.adicionar(jogador);
         System.out.println("[bot] " + jogador.nome + " entrou. Thread: " + Thread.currentThread());
         try {

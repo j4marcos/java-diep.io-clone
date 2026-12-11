@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 //     e o fim/inicio das partidas
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
 //   - 1 thread de plataforma por bot (bot-1, bot-2, ...)      (slide Threads de Plataforma)
+//   - 1 thread "admin" que atende o painel na porta 4445      (slide Sockets)
 //
 // Como rodar: java -cp out Servidor          (partidas de 180 s, sala completada com 3 bots)
 //             java -cp out Servidor 60       (partidas de 60 s, bom para testar)
@@ -51,8 +52,10 @@ public class Servidor {
             // try/catch importante: se uma excecao escapar daqui, o agendador
             // cancela a tarefa em silencio e o jogo "congela".
             try {
+                long inicio = System.nanoTime();
                 mundo.atualizar();
                 mundo.enviarEstadoParaTodos();
+                mundo.registrarTempoDoTick((System.nanoTime() - inicio) / 1_000_000.0);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -70,6 +73,8 @@ public class Servidor {
         // Bots completam a sala ate o minimo de tanques (cada um e uma thread).
         Bots bots = new Bots(mundo, minimoDeTanques);
         bots.ajustar();
+
+        Thread.ofPlatform().name("admin").start(new ServidorAdmin(mundo));
 
         // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.

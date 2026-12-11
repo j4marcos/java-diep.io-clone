@@ -46,6 +46,8 @@ public class Mundo {
     private long fimDaEtapa;          // hora (System.currentTimeMillis) em que a fase acaba
     private String podio = "";        // itens P do protocolo, montados no fim da partida
 
+    private double msDoUltimoTick;    // quanto o ultimo tick demorou (para o painel)
+
     // Executor que cria uma thread virtual para cada envio de estado.
     private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -109,6 +111,27 @@ public class Mundo {
 
     public synchronized int quantidadeDeJogadores() {
         return jogadores.size();
+    }
+
+    // ---------- usados pelo painel de admin (ServidorAdmin) ----------
+
+    public synchronized void registrarTempoDoTick(double ms) {
+        msDoUltimoTick = ms;
+    }
+
+    public synchronized double tempoDoUltimoTick() {
+        return msDoUltimoTick;
+    }
+
+    // Um item por jogador: J,id,nome,endereco,thread,estadoDaThread,tipoDaThread
+    public synchronized String jogadoresParaAdmin() {
+        String texto = "";
+        for (Jogador j : jogadores) {
+            Thread t = j.thread;
+            texto += ";J," + j.id + "," + j.nome + "," + j.endereco + "," + t.getName()
+                    + "," + t.getState() + "," + (t.isVirtual() ? "virtual" : "plataforma");
+        }
+        return texto;
     }
 
     public synchronized int quantidadeDeHumanos() {
