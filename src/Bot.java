@@ -1,15 +1,10 @@
-// Um tanque controlado pelo computador.
+// Tanque controlado pelo computador. Cada bot roda na sua thread (Bots.criar).
+// Parecido com o AtendeJogador, mas em vez de ler comandos do socket ele
+// decide sozinho a cada 100 ms, usando os mesmos metodos do Mundo.
 //
-// [CONCEITO: Threads de Plataforma > Runnable + sleep + interrupt]
-// Cada bot roda em sua propria thread de plataforma (criada em Bots.criar).
-// E como o AtendeJogador de um humano, so que em vez de LER comandos do socket,
-// ele "pensa" a cada 100 ms e chama os mesmos metodos synchronized do Mundo
-// (mover, mirar, atirar, melhorar, escolherClasse).
-//
-// Para parar o bot, outra thread chama interrupt(): se ele estiver dormindo,
-// o sleep() acorda na hora com InterruptedException; se estiver pensando, o
-// laco ve Thread.interrupted() == true na proxima volta. Nos dois casos o bot
-// sai do mundo e a thread termina.
+// [CONCEITO: Threads de Plataforma > sleep + interrupt]
+// Para parar o bot, Bots chama interrupt(): o sleep() lanca InterruptedException
+// (ou o laco ve Thread.interrupted()) e o bot sai do mundo.
 public class Bot implements Runnable {
     public static final int MS_ENTRE_DECISOES = 100;
 

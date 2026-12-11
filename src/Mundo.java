@@ -3,17 +3,12 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-// O estado do jogo: jogadores, balas e formas.
+// O estado do jogo: jogadores, balas, formas e a fase da partida.
 //
-// [EXTRA: synchronized (exclusao mutua)] Este objeto e acessado por VARIAS threads ao mesmo tempo:
-//   - uma thread virtual por jogador (AtendeJogador), quando chega um comando
-//   - a thread do relogio do jogo (Servidor), ~30 vezes por segundo
-//   - as threads virtuais de envio de estado (ver enviarEstadoParaTodos)
-//   - a tarefa agendada que cria formas (ver criarForma)
-//   - a Partida, quando o tempo acaba (ver comecarPartida / terminarPartida)
-//   - uma thread de plataforma por bot (ver Bot e escolherAlvo)
-// Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
-// pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
+// [EXTRA: synchronized (exclusao mutua)]
+// Varias threads usam este objeto: as dos jogadores, as dos bots, as do pool
+// agendador (relogio, formas, partida) e as de envio. Por isso os metodos que
+// mexem nas listas sao synchronized: uma thread por vez.
 public class Mundo {
     public static final int LARGURA = 800;
     public static final int ALTURA = 600;
@@ -135,9 +130,8 @@ public class Mundo {
     }
 
     // [CONCEITO: Threads Virtuais > interrupt acorda uma thread virtual parada em I/O de socket]
-    // A thread do jogador esta parada no readUTF. Em uma thread virtual, interrupt()
-    // fecha o socket e o readUTF lanca excecao; o AtendeJogador entao tira o jogador
-    // do mundo normalmente (finally). Devolve o nome, ou null se nao achou um humano.
+    // O readUTF do AtendeJogador lanca excecao e o finally tira o jogador do mundo.
+    // Devolve o nome do expulso, ou null se o id nao for de um humano.
     public synchronized String expulsar(int id) {
         Jogador j = buscar(id);
         if (j == null || j.ehBot()) {
@@ -158,10 +152,8 @@ public class Mundo {
 
     // ---------- chamado pelas threads dos bots (Bot) ----------
 
-    // O que o bot deve perseguir: um inimigo vivo a menos de 350 px; se nao
-    // houver, a forma mais proxima. Devolve {alvoX, alvoY, botX, botY}, ou
-    // null se o bot estiver destruido, a partida em intervalo ou nao houver alvo.
-    // Tudo e lido dentro do lock, entao o bot ve um retrato consistente do mundo.
+    // Alvo do bot: inimigo vivo a menos de 350 px ou, se nao houver, a forma
+    // mais proxima. Devolve {alvoX, alvoY, botX, botY}, ou null se nao tiver alvo.
     public synchronized double[] escolherAlvo(Jogador bot) {
         if (emIntervalo || bot.tempoMorto > 0 || !jogadores.contains(bot)) {
             return null;
@@ -377,12 +369,8 @@ public class Mundo {
         balas.add(new Bala(pontaX, pontaY, angulo, j.id, dano, velocidade, duracao));
     }
 
-    // Monta o texto do protocolo com o estado inteiro do jogo. Formato:
-    //   ESTADO,fase,segundosRestantes;F,tipo,x,y,vida%;...
-    //     ;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...;B,x,y;...
-    //     ;K,texto;...;P,posicao,nome,xp,abates;...
-    // fase: 0 = jogando, 1 = intervalo (podio). Itens P so aparecem no intervalo.
-    // A ordem importa: o cliente desenha na ordem recebida (formas ficam por baixo).
+    // Estado inteiro do jogo no formato do protocolo (ver README).
+    // Formas vem primeiro porque o cliente desenha na ordem recebida.
     public synchronized String estadoComoTexto() {
         long restante = Math.max(0, fimDaEtapa - System.currentTimeMillis());
         int segundosRestantes = (int) ((restante + 999) / 1000); // arredonda para cima
@@ -406,19 +394,10 @@ public class Mundo {
         return texto;
     }
 
-    // Envia o estado para todos os jogadores.
-    //
-    // Problema que isto resolve: writeUTF BLOQUEIA quando o buffer TCP do jogador
-    // enche (cliente travado ou rede lenta). Se o relogio escrevesse direto, um
-    // unico jogador lento congelaria o jogo de todo mundo.
-    //
     // [CONCEITO: Threads Virtuais > newVirtualThreadPerTaskExecutor]
-    // Cada envio roda em uma thread virtual nova (sao baratas: uma por tarefa).
-    // O relogio so dispara os envios e segue para o proximo tick.
-    //
-    // Regra: no maximo UM envio em andamento por jogador. Se o anterior ainda
-    // nao terminou, este quadro e descartado para ele (o proximo ja e mais novo).
-    // Isso garante que duas threads nunca escrevem no mesmo socket ao mesmo tempo.
+    // Cada envio roda em uma thread virtual, para o relogio nao travar se o
+    // writeUTF de um cliente lento bloquear. No maximo um envio por jogador:
+    // se o anterior nao terminou, este quadro e pulado para ele.
     public void enviarEstadoParaTodos() {
         ArrayList<Jogador> destinatarios = new ArrayList<>();
         ArrayList<String> mensagens = new ArrayList<>();

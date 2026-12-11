@@ -39,15 +39,12 @@ public class Servidor {
         Mundo mundo = new Mundo();
 
         // [CONCEITO: Pool de Threads > newScheduledThreadPool]
-        // Um pool de 2 threads executa TODAS as tarefas agendadas do jogo.
-        // A fabrica de threads (ThreadFactory) so serve para dar nomes legiveis:
-        // agendador-1 e agendador-2, em vez de pool-1-thread-1...
+        // 2 threads (agendador-1 e agendador-2) para todas as tarefas agendadas.
         ScheduledExecutorService agendador = Executors.newScheduledThreadPool(2,
                 Thread.ofPlatform().name("agendador-", 1).factory());
 
         // [CONCEITO: Pool de Threads > scheduleAtFixedRate]
-        // Relogio do jogo: a cada 33 ms, atualiza o mundo e envia o estado a todos.
-        // "Fixed rate": o relogio precisa de ritmo constante (sempre 30x por segundo).
+        // Relogio do jogo: a cada 33 ms atualiza o mundo e envia o estado.
         agendador.scheduleAtFixedRate(() -> {
             // try/catch importante: se uma excecao escapar daqui, o agendador
             // cancela a tarefa em silencio e o jogo "congela".
