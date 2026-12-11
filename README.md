@@ -31,35 +31,58 @@ Precisa de Java 21 ou mais novo (usa threads virtuais).
 javac -d out src/*.java
 
 # terminal 1: servidor
-java -cp out Servidor
+java -cp out Servidor             # partidas de 3 minutos, sala completada com bots ate 3 tanques
+java -cp out Servidor 60          # partidas de 60 segundos (bom para testar)
+java -cp out Servidor 60 6        # 60 segundos e pelo menos 6 tanques (0 = sem bots)
 
 # terminal 2, 3, ...: um cliente por jogador
 java -cp out Cliente              # servidor na mesma maquina
 java -cp out Cliente 192.168.0.10 # servidor em outra maquina da rede
 ```
 
-Controles: **WASD** move, **mouse** mira, **segurar o botao** atira.
+Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gasta pontos de upgrade (recarga, dano, velocidade, vida), **Z/X/C** escolhe a classe no nivel 5 (duplo, sniper, metralhadora).
 
 # Como funciona
 
 | Arquivo | O que faz |
 |---|---|
-| `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; relogio do jogo com `scheduleAtFixedRate` (~30x por segundo) |
+| `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; pool agendado com o relogio do jogo (`scheduleAtFixedRate`, ~30x por segundo) e a criacao de formas (`scheduleWithFixedDelay`) |
+| `Partida.java` | Tempo das partidas e intervalo com podio, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
+| `Bot.java` | Tanque controlado pelo computador: uma thread de plataforma que decide a cada 100 ms (`sleep`) e para com `interrupt` |
+| `Bots.java` | Completa a sala com bots: cria (`setDaemon`, `setPriority`) quando falta gente e encerra (`interrupt` + `join`) quando entra um humano |
 | `AtendeJogador.java` | `Runnable` que le os comandos de um jogador (`readUTF`) |
-| `Mundo.java` | Estado do jogo (jogadores e balas). Metodos `synchronized` porque varias threads mexem nele |
-| `Jogador.java`, `Bala.java` | So guardam dados |
+| `Mundo.java` | Estado do jogo (jogadores, balas e formas). Metodos `synchronized` porque varias threads mexem nele |
+| `Jogador.java`, `Bala.java`, `Forma.java` | So guardam dados |
 | `Cliente.java` | Conecta no servidor; thread "leitor" recebe o estado |
 | `TelaJogo.java` | Janela Swing: desenha o jogo e envia teclado/mouse |
 
 Protocolo (texto, uma mensagem por `writeUTF`):
 
+Cliente -> servidor:
+
 ```
-cliente -> servidor          servidor -> cliente
-NOME fulano                  ID 3
-MOVE dx dy   (-1, 0, 1)      ESTADO;J,id,x,y,angulo,vida,pontos,nome;...;B,x,y;...
-MIRA x y
-ATIRAR 1 | 0
+NOME fulano       primeira mensagem
+MOVE dx dy        direcao, cada um -1, 0 ou 1
+MIRA x y          posicao do mouse
+ATIRAR 1 | 0      comecou / parou de atirar
+UPGRADE n         gasta 1 ponto no atributo n (0 recarga, 1 dano, 2 velocidade, 3 vida)
+CLASSE n          escolhe a classe n a partir do nivel 5 (1 duplo, 2 sniper, 3 metralhadora)
 SAIR
+```
+
+Servidor -> cliente:
+
+```
+ID 3              resposta ao NOME
+ESTADO,fase,segundos;F,...;J,...;B,...;K,...;P,...;EU,...   ~30x por segundo, itens separados por ";":
+  ESTADO,fase,segundos                                 fase 0 = jogando, 1 = intervalo; tempo restante
+  F,tipo,x,y,vida%                                     forma (0 quadrado, 1 triangulo, 2 pentagono)
+  J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome    jogador
+  B,x,y                                                bala
+  K,texto                                              aviso recente ("A destruiu B")
+  P,posicao,nome,xp,abates                             podio (so no intervalo)
+  EU,pontosDeUpgrade,recarga,dano,velocidade,vida,segundosParaRenascer,destruidoPor
+                                                       so para o proprio jogador
 ```
 
 Fora dos slides: **Swing** (janela/desenho/teclado/mouse) e **synchronized** (exclusao mutua).

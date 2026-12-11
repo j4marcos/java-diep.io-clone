@@ -15,14 +15,20 @@ import java.net.Socket;
 //   MOVE dx dy       direcao do movimento, cada um -1, 0 ou 1
 //   MIRA x y         posicao do mouse na arena
 //   ATIRAR 1|0       comecou / parou de atirar
+//   UPGRADE n        gasta 1 ponto de upgrade no atributo n (0 a 3, ver Jogador.UP_*)
+//   CLASSE n         escolhe a classe n (1 duplo, 2 sniper, 3 metralhadora)
 //   SAIR             desconecta (como o "Bye" dos slides)
 public class AtendeJogador implements Runnable {
     private Socket socket;
     private Mundo mundo;
+    private Partida partida;
+    private Bots bots;
 
-    public AtendeJogador(Socket socket, Mundo mundo) {
+    public AtendeJogador(Socket socket, Mundo mundo, Partida partida, Bots bots) {
         this.socket = socket;
         this.mundo = mundo;
+        this.partida = partida;
+        this.bots = bots;
     }
 
     public void run() {
@@ -49,7 +55,11 @@ public class AtendeJogador implements Runnable {
             out.writeUTF("ID " + id);
 
             jogador = new Jogador(id, nome, out);
-            mundo.adicionar(jogador);
+            boolean servidorEstavaVazio = mundo.adicionar(jogador);
+            if (servidorEstavaVazio) {
+                partida.reiniciar(); // primeiro jogador: partida comeca do zero para ele
+            }
+            bots.ajustar(); // entrou um humano: um bot da lugar a ele
             System.out.println("[+] " + nome + " (id " + id + ") entrou. Thread: "
                     + Thread.currentThread() + " | jogadores: " + mundo.quantidadeDeJogadores());
 
@@ -64,6 +74,10 @@ public class AtendeJogador implements Runnable {
                     mundo.mirar(jogador, Integer.parseInt(partes[1]), Integer.parseInt(partes[2]));
                 } else if (partes[0].equals("ATIRAR")) {
                     mundo.atirar(jogador, partes[1].equals("1"));
+                } else if (partes[0].equals("UPGRADE")) {
+                    mundo.melhorar(jogador, Integer.parseInt(partes[1]));
+                } else if (partes[0].equals("CLASSE")) {
+                    mundo.escolherClasse(jogador, Integer.parseInt(partes[1]));
                 } else if (partes[0].equals("SAIR")) {
                     break;
                 }
@@ -76,6 +90,7 @@ public class AtendeJogador implements Runnable {
             // Sempre executa: tira o jogador do mundo e fecha o socket
             if (jogador != null) {
                 mundo.remover(jogador);
+                bots.ajustar(); // saiu um humano: um bot volta
                 System.out.println("[-] " + jogador.nome + " saiu. | jogadores: "
                         + mundo.quantidadeDeJogadores());
             }
