@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 //     e o fim/inicio das partidas
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
 //   - 1 thread de plataforma por bot (bot-1, bot-2, ...)      (slide Threads de Plataforma)
+//   - 1 thread "admin" que atende o painel na porta 4445      (slide Sockets)
 //
 // Como rodar: java -cp out Servidor          (partidas de 180 s, sala completada com 3 bots)
 //             java -cp out Servidor 60       (partidas de 60 s, bom para testar)
@@ -38,21 +39,20 @@ public class Servidor {
         Mundo mundo = new Mundo();
 
         // [CONCEITO: Pool de Threads > newScheduledThreadPool]
-        // Um pool de 2 threads executa TODAS as tarefas agendadas do jogo.
-        // A fabrica de threads (ThreadFactory) so serve para dar nomes legiveis:
-        // agendador-1 e agendador-2, em vez de pool-1-thread-1...
+        // 2 threads (agendador-1 e agendador-2) para todas as tarefas agendadas.
         ScheduledExecutorService agendador = Executors.newScheduledThreadPool(2,
                 Thread.ofPlatform().name("agendador-", 1).factory());
 
         // [CONCEITO: Pool de Threads > scheduleAtFixedRate]
-        // Relogio do jogo: a cada 33 ms, atualiza o mundo e envia o estado a todos.
-        // "Fixed rate": o relogio precisa de ritmo constante (sempre 30x por segundo).
+        // Relogio do jogo: a cada 33 ms atualiza o mundo e envia o estado.
         agendador.scheduleAtFixedRate(() -> {
             // try/catch importante: se uma excecao escapar daqui, o agendador
             // cancela a tarefa em silencio e o jogo "congela".
             try {
+                long inicio = System.nanoTime();
                 mundo.atualizar();
                 mundo.enviarEstadoParaTodos();
+                mundo.registrarTempoDoTick((System.nanoTime() - inicio) / 1_000_000.0);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -70,6 +70,8 @@ public class Servidor {
         // Bots completam a sala ate o minimo de tanques (cada um e uma thread).
         Bots bots = new Bots(mundo, minimoDeTanques);
         bots.ajustar();
+
+        Thread.ofPlatform().name("admin").start(new ServidorAdmin(mundo));
 
         // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.

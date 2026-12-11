@@ -1,12 +1,9 @@
 import java.util.ArrayList;
 
-// Mantem a sala com pelo menos N tanques: se ha poucos humanos, completa com
-// bots; quando um humano entra, um bot sai; quando um humano sai, um bot volta.
+// Completa a sala com bots ate N tanques. Entrou humano, sai um bot;
+// saiu humano, volta um bot.
 //
 // [CONCEITO: Threads de Plataforma > new Thread, setDaemon, setPriority, interrupt, join]
-//
-// Chamado pelas threads dos jogadores (quando entram/saem) e pela main (ao
-// subir o servidor), por isso ajustar() e synchronized.
 public class Bots {
     private static final String[] NOMES = {"Rex", "Zeca", "Lia", "Tico", "Nina", "Beto", "Duda", "Juca"};
 
@@ -37,12 +34,8 @@ public class Bots {
         Jogador jogador = new Jogador(mundo.novoId(), nome, null); // sem socket
 
         Thread t = new Thread(new Bot(mundo, jogador), "bot-" + criados);
-        // Daemon: a JVM nao espera threads daemon para terminar. Se o servidor
-        // fechar, os bots morrem junto em vez de manter o programa vivo.
-        t.setDaemon(true);
-        // Prioridade minima: um "pedido" ao sistema operacional para preferir
-        // as outras threads (relogio, jogadores humanos). E so uma dica.
-        t.setPriority(Thread.MIN_PRIORITY);
+        t.setDaemon(true);                   // nao impede a JVM de terminar
+        t.setPriority(Thread.MIN_PRIORITY);  // so uma dica para o sistema operacional
         t.start();
         threads.add(t);
     }

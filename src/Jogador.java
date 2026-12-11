@@ -32,6 +32,8 @@ public class Jogador {
     String nome;
     DataOutputStream saida;   // para o servidor enviar mensagens (null = bot)
     boolean enviando;         // ja existe um envio de estado em andamento para ele?
+    Thread thread;            // thread que controla este jogador (para o painel de admin)
+    String endereco = "-";    // IP:porta do cliente ("-" para bots)
 
     double x, y;              // posicao na arena
     int dx, dy;               // direcao do movimento (-1, 0 ou 1)

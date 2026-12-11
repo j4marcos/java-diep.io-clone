@@ -55,6 +55,8 @@ public class AtendeJogador implements Runnable {
             out.writeUTF("ID " + id);
 
             jogador = new Jogador(id, nome, out);
+            jogador.thread = Thread.currentThread();
+            jogador.endereco = socket.getRemoteSocketAddress().toString();
             boolean servidorEstavaVazio = mundo.adicionar(jogador);
             if (servidorEstavaVazio) {
                 partida.reiniciar(); // primeiro jogador: partida comeca do zero para ele
