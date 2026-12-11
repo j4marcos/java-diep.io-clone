@@ -40,6 +40,7 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Pool de Threads | `scheduleWithFixedDelay` (intervalo entre execucoes) | `Servidor.main` -> `Mundo.criarForma` |
 | Pool de Threads | `schedule` (execucao unica) encadeado: fim da partida -> inicio da proxima | `Partida.comecar`, `Partida.terminar` |
 | Pool de Threads | `ScheduledFuture.cancel` e por que ele nao para uma tarefa ja iniciada | `Partida.reiniciar`, `Partida.terminar` |
+| Pool de Threads | `scheduleAtFixedRate` para consultar o servidor 1x por segundo | `PainelAdmin.main` |
 
 ## Extras (fora dos slides)
 
@@ -49,4 +50,5 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | bloco `synchronized` com lock curto | `Mundo.enviarEstadoParaTodos`, `Mundo.enviar` |
 | `synchronized` entre thread "leitor" e thread do Swing | `TelaJogo.setEstado` / `getEstado` |
 | Swing (janela, desenho, teclado, mouse) | `Cliente.main`, `TelaJogo` |
+| `SwingUtilities.invokeLater`: so a thread do Swing altera a tela | `PainelAdmin.atualizar` |
 | `setTcpNoDelay` (desliga o algoritmo de Nagle) | `AtendeJogador.run`, `Cliente.main` |
