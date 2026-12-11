@@ -52,7 +52,7 @@ Legenda da coluna **Conceito**: nome do slide da disciplina (pasta
 |---|---|---|---|
 | [x] | **T12** Servidor de admin: segundo `ServerSocket` (porta 4445) que responde estatisticas (threads, sockets, tempo de tick, msgs/s) | Sockets, Threads de Plataforma (`getState`, `isAlive`) | `telnet`/cliente simples recebe os dados |
 | [x] | **T13** Painel de admin (janela Swing) que consulta o T12 periodicamente | Pool de Threads (agendamento), EXTRA Swing | painel atualiza ao vivo |
-| [ ] | **T14** Expulsar jogador pelo painel (fecha o socket / `interrupt`) | Threads de Plataforma (`interrupt`) | jogador some e a thread dele termina |
+| [x] | **T14** Expulsar jogador pelo painel (fecha o socket / `interrupt`) | Threads de Plataforma (`interrupt`) | jogador some e a thread dele termina |
 | [ ] | **T15** Protocolo sem o limite de 64 KB do `writeUTF` (ou limite de entidades) | Sockets | estado com centenas de jogadores nao derruba conexoes |
 | [ ] | **T16** `Enxame N`: N clientes falsos, um por thread virtual; modo `--plataforma` para comparar | Threads Virtuais (`newVirtualThreadPerTaskExecutor`) | 500 conexoes com tick estavel; numeros para o slide |
 | [ ] | **T17** Descoberta de servidor por UDP broadcast ("QUEM?" -> nome, porta, jogadores) | Sockets UDP (`DatagramSocket`, `setSoTimeout`) | cliente acha o servidor sem digitar IP |

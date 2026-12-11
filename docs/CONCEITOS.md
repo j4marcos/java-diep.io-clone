@@ -35,6 +35,7 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Threads de Plataforma | `interrupt` + `join(timeout)` + `isAlive` para encerrar um bot | `Bots.encerrarUm` |
 | Threads de Plataforma | `getAllStackTraces`, `getState`, `isDaemon`, `getPriority` | `ServidorAdmin.threadsDePlataforma` |
 | Threads Virtuais | `isVirtual`, estado de uma thread virtual parada no `readUTF` | `Mundo.jogadoresParaAdmin` |
+| Threads Virtuais | `interrupt` acorda uma thread virtual parada em I/O de socket | `Mundo.expulsar` |
 | Pool de Threads | `newScheduledThreadPool` com 2 threads nomeadas via `ThreadFactory` | `Servidor.main` (agendador) |
 | Pool de Threads | `scheduleAtFixedRate` (ritmo constante) | `Servidor.main` (relogio do jogo) |
 | Pool de Threads | `scheduleWithFixedDelay` (intervalo entre execucoes) | `Servidor.main` -> `Mundo.criarForma` |
@@ -51,4 +52,5 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | `synchronized` entre thread "leitor" e thread do Swing | `TelaJogo.setEstado` / `getEstado` |
 | Swing (janela, desenho, teclado, mouse) | `Cliente.main`, `TelaJogo` |
 | `SwingUtilities.invokeLater`: so a thread do Swing altera a tela | `PainelAdmin.atualizar` |
+| metodo `synchronized` para duas threads dividirem um socket (pedido + resposta) | `PainelAdmin.pedir` |
 | `setTcpNoDelay` (desliga o algoritmo de Nagle) | `AtendeJogador.run`, `Cliente.main` |

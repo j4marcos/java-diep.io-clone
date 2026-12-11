@@ -16,6 +16,7 @@ import java.util.ArrayList;
 //   STATUS   ->  STATUS;TICK,ms;T,...;J,...
 //     T,nome,estado,daemon,prioridade                       thread de plataforma
 //     J,id,nome,endereco,thread,estadoDaThread,tipoDaThread  jogador ou bot
+//   EXPULSAR id  ->  OK nome | ERRO motivo
 public class ServidorAdmin implements Runnable {
     public static final int PORTA = 4445;
 
@@ -46,12 +47,27 @@ public class ServidorAdmin implements Runnable {
                 String comando = in.readUTF();
                 if (comando.equals("STATUS")) {
                     out.writeUTF(status());
+                } else if (comando.startsWith("EXPULSAR ")) {
+                    out.writeUTF(expulsar(comando.substring(9)));
                 } else {
                     out.writeUTF("ERRO comando desconhecido");
                 }
             }
         } catch (IOException e) {
             System.out.println("[admin] painel desconectado");
+        }
+    }
+
+    private String expulsar(String id) {
+        try {
+            String nome = mundo.expulsar(Integer.parseInt(id));
+            if (nome == null) {
+                return "ERRO so da para expulsar jogadores humanos conectados";
+            }
+            System.out.println("[admin] " + nome + " foi expulso");
+            return "OK " + nome;
+        } catch (NumberFormatException e) {
+            return "ERRO id invalido";
         }
     }
 

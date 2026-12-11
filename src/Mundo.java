@@ -134,6 +134,20 @@ public class Mundo {
         return texto;
     }
 
+    // [CONCEITO: Threads Virtuais > interrupt acorda uma thread virtual parada em I/O de socket]
+    // A thread do jogador esta parada no readUTF. Em uma thread virtual, interrupt()
+    // fecha o socket e o readUTF lanca excecao; o AtendeJogador entao tira o jogador
+    // do mundo normalmente (finally). Devolve o nome, ou null se nao achou um humano.
+    public synchronized String expulsar(int id) {
+        Jogador j = buscar(id);
+        if (j == null || j.ehBot()) {
+            return null;
+        }
+        anunciar(j.nome + " foi expulso");
+        j.thread.interrupt();
+        return j.nome;
+    }
+
     public synchronized int quantidadeDeHumanos() {
         int humanos = 0;
         for (Jogador j : jogadores) {
