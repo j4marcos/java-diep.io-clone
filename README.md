@@ -40,6 +40,8 @@ java -cp out Cliente              # servidor na mesma maquina
 java -cp out Cliente 192.168.0.10 # servidor em outra maquina da rede
 ```
 
+O mapa tem 1600x1200. A janela pode ser redimensionada (ou maximizada) e a camera acompanha o seu tanque.
+
 Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gasta pontos de upgrade (recarga, dano, velocidade, vida), **Z/X/C** escolhe a classe no nivel 5 (duplo, sniper, metralhadora).
 
 # Como funciona
@@ -63,7 +65,7 @@ Cliente -> servidor:
 ```
 NOME fulano       primeira mensagem
 MOVE dx dy        direcao, cada um -1, 0 ou 1
-MIRA x y          posicao do mouse
+MIRA x y          posicao do mouse no mapa
 ATIRAR 1 | 0      comecou / parou de atirar
 UPGRADE n         gasta 1 ponto no atributo n (0 recarga, 1 dano, 2 velocidade, 3 vida)
 CLASSE n          escolhe a classe n a partir do nivel 5 (1 duplo, 2 sniper, 3 metralhadora)

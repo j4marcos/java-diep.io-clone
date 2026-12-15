@@ -31,11 +31,15 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     private boolean cima, baixo, esquerda, direita;
     private int ultimoDx, ultimoDy;
 
+    // Canto superior esquerdo da janela, em coordenadas do mapa.
+    // So a thread do Swing usa (desenho e mouse).
+    private int cameraX, cameraY;
+
     public TelaJogo(int meuId, DataOutputStream out) {
         this.meuId = meuId;
         this.out = out;
-        setPreferredSize(new Dimension(Mundo.LARGURA, Mundo.ALTURA));
-        setBackground(new Color(235, 235, 235));
+        setPreferredSize(new Dimension(800, 600));  // tamanho inicial; a janela pode ser redimensionada
+        setBackground(new Color(190, 190, 190)); // cor de fora do mapa
         setFocusable(true);
         addKeyListener(this);
         addMouseListener(this);
@@ -75,14 +79,14 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         Graphics2D g = (Graphics2D) g1;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        // grade de fundo
-        g.setColor(new Color(220, 220, 220));
-        for (int x = 0; x < Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
-        for (int y = 0; y < Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
-
         // ESTADO,fase,segundos;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...
         //   ;B,...;K,...;P,...;EU,...
         String[] itens = getEstado().split(";");
+        moverCamera(itens);
+
+        // daqui ate o translate de volta, desenhamos em coordenadas do mapa
+        g.translate(-cameraX, -cameraY);
+        desenharFundo(g);
         ArrayList<String[]> placar = new ArrayList<>();   // itens J, para ordenar depois
         ArrayList<String> avisos = new ArrayList<>();     // itens K
         ArrayList<String[]> podio = new ArrayList<>();    // itens P
@@ -152,6 +156,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             }
         }
 
+        // daqui para baixo (placar, barras, avisos), coordenadas da janela
+        g.translate(cameraX, cameraY);
+        g.scale(escalaUi(), escalaUi()); // tudo da interface sai ampliado
+
         desenharBarraDeXp(g, meuXp, meuNivel);
         desenharUpgrades(g, meusPontosDeUpgrade, meusUpgrades);
         if (minhaClasse == Jogador.BASICO && meuNivel >= Jogador.NIVEL_CLASSE) {
@@ -169,37 +177,79 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         }
     }
 
+    // Deixa o meu tanque no centro da janela, qualquer que seja o tamanho dela.
+    // Antes do primeiro estado chegar, mostra o centro do mapa.
+    private void moverCamera(String[] itens) {
+        int centroX = Mundo.LARGURA / 2, centroY = Mundo.ALTURA / 2;
+        for (String item : itens) {
+            String[] c = item.split(",");
+            if (c[0].equals("J") && Integer.parseInt(c[1]) == meuId) {
+                centroX = Integer.parseInt(c[2]);
+                centroY = Integer.parseInt(c[3]);
+            }
+        }
+        cameraX = centroX - getWidth() / 2;
+        cameraY = centroY - getHeight() / 2;
+    }
+
+    // Area do mapa com a grade por cima.
+    private void desenharFundo(Graphics2D g) {
+        g.setColor(new Color(235, 235, 235));
+        g.fillRect(0, 0, Mundo.LARGURA, Mundo.ALTURA);
+        g.setColor(new Color(220, 220, 220));
+        for (int x = 0; x <= Mundo.LARGURA; x += 40) g.drawLine(x, 0, x, Mundo.ALTURA);
+        for (int y = 0; y <= Mundo.ALTURA; y += 40) g.drawLine(0, y, Mundo.LARGURA, y);
+    }
+
+    // A interface (placar, barras, avisos) cresce junto com a janela:
+    // de 1x (janela pequena) ate 2,2x (janela grande).
+    private double escalaUi() {
+        double escala = Math.min(getWidth() / 640.0, getHeight() / 480.0);
+        return Math.max(1.0, Math.min(2.2, escala));
+    }
+
+    // Tamanho da janela medido nas unidades da interface ja ampliada.
+    private int larguraUi() {
+        return (int) Math.ceil(getWidth() / escalaUi());
+    }
+
+    private int alturaUi() {
+        return (int) Math.ceil(getHeight() / escalaUi());
+    }
+
     // Tempo que falta (m:ss) no topo, no centro.
     private void desenharRelogio(Graphics2D g, int segundos, boolean emIntervalo) {
         String texto = String.format("%d:%02d", segundos / 60, segundos % 60);
         if (emIntervalo) texto = "Intervalo";
         int largura = g.getFontMetrics().stringWidth(texto) + 20;
-        int x = (Mundo.LARGURA - largura) / 2;
+        int x = (larguraUi() - largura) / 2;
         g.setColor(new Color(0, 0, 0, 60));
-        g.fillRoundRect(x, 6, largura, 22, 10, 10);
+        // janela estreita: o relogio desce para baixo do placar
+        int y = larguraUi() < 470 ? 134 : 6;
+        g.fillRoundRect(x, y, largura, 22, 10, 10);
         g.setColor(!emIntervalo && segundos <= 10 ? new Color(200, 30, 30) : Color.BLACK);
-        g.drawString(texto, x + 10, 22);
+        g.drawString(texto, x + 10, y + 16);
     }
 
     // Escurece a tela e mostra quem destruiu e quanto falta para renascer.
     private void desenharTelaDeMorte(Graphics2D g, String destruidoPor, int segundos) {
         g.setColor(new Color(0, 0, 0, 90));
-        g.fillRect(0, 0, Mundo.LARGURA, Mundo.ALTURA);
+        g.fillRect(0, 0, larguraUi(), alturaUi());
         g.setColor(Color.WHITE);
         String titulo = destruidoPor.isEmpty() ? "Voce foi destruido!"
                 : "Voce foi destruido por " + destruidoPor + "!";
         Font normal = g.getFont();
         g.setFont(normal.deriveFont(Font.BOLD, 22f));
-        escreverNoCentro(g, titulo, Mundo.ALTURA / 2 - 10);
+        escreverNoCentro(g, titulo, alturaUi() / 2 - 10);
         g.setFont(normal);
-        escreverNoCentro(g, "Renascendo em " + segundos + "...", Mundo.ALTURA / 2 + 18);
+        escreverNoCentro(g, "Renascendo em " + segundos + "...", alturaUi() / 2 + 18);
     }
 
     // Fim de partida: os 3 primeiros e o tempo ate a proxima.
     private void desenharPodio(Graphics2D g, ArrayList<String[]> podio, int segundos) {
         int largura = 320, altura = 60 + podio.size() * 22 + 30;
-        int x = (Mundo.LARGURA - largura) / 2;
-        int y = (Mundo.ALTURA - altura) / 2;
+        int x = (larguraUi() - largura) / 2;
+        int y = (alturaUi() - altura) / 2;
         g.setColor(new Color(30, 30, 30, 225));
         g.fillRoundRect(x, y, largura, altura, 16, 16);
 
@@ -223,7 +273,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
     private void escreverNoCentro(Graphics2D g, String texto, int y) {
         int largura = g.getFontMetrics().stringWidth(texto);
-        g.drawString(texto, (Mundo.LARGURA - largura) / 2, y);
+        g.drawString(texto, (larguraUi() - largura) / 2, y);
     }
 
     // Top 5 por XP no canto superior direito. Se eu nao estiver no top 5,
@@ -232,7 +282,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         // ordena do maior XP para o menor (campo 8 do item J)
         placar.sort((a, b) -> Integer.parseInt(b[8]) - Integer.parseInt(a[8]));
 
-        int x = Mundo.LARGURA - 190;
+        int x = larguraUi() - 190;
         int linhas = Math.min(5, placar.size()) + 2;
         g.setColor(new Color(0, 0, 0, 60));   // fundo preto transparente
         g.fillRoundRect(x - 10, 6, 190, linhas * 16 + 4, 10, 10);
@@ -268,8 +318,8 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     // Barra de XP embaixo, no centro: quanto falta para o proximo nivel.
     private void desenharBarraDeXp(Graphics2D g, int xp, int nivel) {
         int largura = 300, altura = 14;
-        int x = (Mundo.LARGURA - largura) / 2;
-        int y = Mundo.ALTURA - altura - 10;
+        int x = (larguraUi() - largura) / 2;
+        int y = alturaUi() - altura - 10;
 
         double fracao = 1.0; // nivel maximo: barra cheia
         String texto = "Nivel " + nivel + " (maximo)";
@@ -292,8 +342,8 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     private void desenharEscolhaDeClasse(Graphics2D g) {
         String texto = "Escolha sua classe:   [Z] Duplo    [X] Sniper    [C] Metralhadora";
         int largura = g.getFontMetrics().stringWidth(texto) + 20;
-        int x = (Mundo.LARGURA - largura) / 2;
-        int y = Mundo.ALTURA - 60;
+        int x = (larguraUi() - largura) / 2;
+        int y = alturaUi() - 60;
         g.setColor(new Color(30, 130, 60));
         g.fillRoundRect(x, y, largura, 22, 10, 10);
         g.setColor(Color.WHITE);
@@ -303,7 +353,8 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     // Painel de upgrades no canto inferior esquerdo: [tecla] nome e 5 quadradinhos.
     private void desenharUpgrades(Graphics2D g, int pontosDisponiveis, int[] upgrades) {
         int x = 10;
-        int y = Mundo.ALTURA - 20 - upgrades.length * 18;
+        int y = alturaUi() - 20 - upgrades.length * 18;
+        if (larguraUi() < 690) y -= 60; // janela estreita: sobe acima da barra de XP
 
         g.setColor(pontosDisponiveis > 0 ? new Color(30, 130, 60) : Color.GRAY);
         g.drawString("Upgrades: " + pontosDisponiveis + " ponto(s)", x, y);
@@ -457,14 +508,19 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
     // ===================== MOUSE =====================
 
+    // O servidor espera a mira em coordenadas do mapa, nao da janela.
+    private void enviarMira(MouseEvent e) {
+        enviar("MIRA " + (e.getX() + cameraX) + " " + (e.getY() + cameraY));
+    }
+
     @Override
     public void mouseMoved(MouseEvent e) {
-        enviar("MIRA " + e.getX() + " " + e.getY());
+        enviarMira(e);
     }
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        enviar("MIRA " + e.getX() + " " + e.getY());
+        enviarMira(e);
     }
 
     @Override

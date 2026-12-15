@@ -43,7 +43,6 @@ public class Cliente {
         JFrame janela = new JFrame("Arena de Tanques - " + nome);
         janela.add(tela);
         janela.pack();
-        janela.setResizable(false);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         // Ao fechar a janela, manda "SAIR" antes do programa terminar
         // (o Swing chama windowClosing antes de aplicar o EXIT_ON_CLOSE).

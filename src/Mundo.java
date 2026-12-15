@@ -15,8 +15,8 @@ import java.util.concurrent.Executors;
 // Todo metodo que le ou altera as listas e "synchronized": so uma thread por vez
 // pode estar dentro de um desses metodos. As outras esperam a vez (exclusao mutua).
 public class Mundo {
-    public static final int LARGURA = 800;
-    public static final int ALTURA = 600;
+    public static final int LARGURA = 1600;
+    public static final int ALTURA = 1200;
     public static final int TEMPO_RECARGA = 10; // ticks entre um tiro e outro
     public static final int MAX_FORMAS = 30;
     public static final int DURACAO_EVENTO = 150; // ticks que um aviso fica na tela (~5 s)
