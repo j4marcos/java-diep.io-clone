@@ -2,19 +2,14 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-// Controla o tempo das partidas: JOGANDO (alguns minutos) -> INTERVALO com
-// podio (alguns segundos) -> nova partida -> ...
+// Tempo das partidas: jogando -> intervalo com podio -> nova partida -> ...
 //
-// [CONCEITO: Pool de Threads > schedule (execucao unica) + ScheduledFuture.cancel]
-// Nenhuma thread fica parada esperando o tempo passar: cada etapa agenda a
-// proxima com schedule(), que roda UMA vez depois do atraso pedido, em uma
-// thread do pool agendador. O ScheduledFuture devolvido permite cancelar.
+// [CONCEITO: Pool de Threads > schedule + ScheduledFuture.cancel]
+// Cada etapa agenda a proxima com schedule(), que roda uma unica vez depois
+// do tempo pedido. Nenhuma thread fica esperando o tempo passar.
 //
-// Quem chama estes metodos:
-//   - as threads dos jogadores (reiniciar, quando alguem entra no servidor vazio)
-//   - as threads do pool agendador (terminar / comecar, quando o tempo acaba)
-// Por isso os metodos sao synchronized. Ordem dos locks: Partida -> Mundo
-// (o Mundo nunca chama a Partida, entao nao ha risco de deadlock).
+// Chamado pelas threads dos jogadores (reiniciar) e pelo pool agendador
+// (terminar, comecar), por isso synchronized. Ordem dos locks: Partida -> Mundo.
 public class Partida {
     private final ScheduledExecutorService agendador;
     private final Mundo mundo;
@@ -54,10 +49,8 @@ public class Partida {
 
     // ---------- tarefas agendadas (rodam em uma thread do pool) ----------
 
-    // Por que conferir a etapa: cancel() NAO para uma tarefa que ja comecou a
-    // rodar. Se o tempo acabar no mesmo instante de um reiniciar(), esta tarefa
-    // pode estar esperando o lock enquanto a partida nova e criada; quando ela
-    // entrar, a etapa ja mudou e ela simplesmente nao faz nada.
+    // cancel() nao para uma tarefa que ja comecou. Se o tempo acabar junto com
+    // um reiniciar(), esta tarefa chega atrasada: a etapa mudou e ela nao faz nada.
     private synchronized void terminar(int etapaAgendada) {
         if (etapaAgendada != etapa) return;
         etapa++;

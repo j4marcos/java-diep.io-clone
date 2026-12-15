@@ -38,6 +38,10 @@ java -cp out Servidor 60 6        # 60 segundos e pelo menos 6 tanques (0 = sem 
 # terminal 2, 3, ...: um cliente por jogador
 java -cp out Cliente              # servidor na mesma maquina
 java -cp out Cliente 192.168.0.10 # servidor em outra maquina da rede
+
+# painel de admin (threads e jogadores ao vivo)
+java -cp out PainelAdmin              # servidor na mesma maquina
+java -cp out PainelAdmin 192.168.0.10
 ```
 
 O mapa tem 1600x1200. A janela pode ser redimensionada (ou maximizada) e a camera acompanha o seu tanque.
@@ -52,6 +56,8 @@ Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gas
 | `Partida.java` | Tempo das partidas e intervalo com podio, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
 | `Bot.java` | Tanque controlado pelo computador: uma thread de plataforma que decide a cada 100 ms (`sleep`) e para com `interrupt` |
 | `Bots.java` | Completa a sala com bots: cria (`setDaemon`, `setPriority`) quando falta gente e encerra (`interrupt` + `join`) quando entra um humano |
+| `ServidorAdmin.java` | Segundo `ServerSocket` (porta 4445), iterativo, que responde o estado das threads e dos jogadores ao painel |
+| `PainelAdmin.java` | Janela Swing que pede o `STATUS` 1x por segundo (pool agendado), mostra threads e jogadores em tabelas e expulsa jogadores |
 | `AtendeJogador.java` | `Runnable` que le os comandos de um jogador (`readUTF`) |
 | `Mundo.java` | Estado do jogo (jogadores, balas e formas). Metodos `synchronized` porque varias threads mexem nele |
 | `Jogador.java`, `Bala.java`, `Forma.java` | So guardam dados |
@@ -85,6 +91,15 @@ ESTADO,fase,segundos;F,...;J,...;B,...;K,...;P,...;EU,...   ~30x por segundo, it
   P,posicao,nome,xp,abates                             podio (so no intervalo)
   EU,pontosDeUpgrade,recarga,dano,velocidade,vida,segundosParaRenascer,destruidoPor
                                                        so para o proprio jogador
+```
+
+Protocolo do admin (porta 4445):
+
+```
+STATUS            ->  STATUS;TICK,ms;T,...;J,...
+  T,nome,estado,daemon,prioridade                         thread de plataforma
+  J,id,nome,endereco,thread,estadoDaThread,tipoDaThread    jogador ou bot
+EXPULSAR id       ->  OK nome | ERRO motivo
 ```
 
 Fora dos slides: **Swing** (janela/desenho/teclado/mouse) e **synchronized** (exclusao mutua).
