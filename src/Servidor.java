@@ -11,10 +11,9 @@ import java.util.concurrent.TimeUnit;
 //   - main: fica no accept() esperando novos jogadores        (slide Sockets)
 //   - 1 thread virtual por jogador: le os comandos dele       (slide Sockets / Threads Virtuais)
 //   - 2 threads do pool agendado (agendador-1, agendador-2)   (slide Pool de Threads)
-//     que executam as tarefas agendadas: relogio do jogo, criacao de formas
-//     e a volta da partida depois do podio
+//     que executam as tarefas agendadas: relogio do jogo, criacao de formas,
+//     a volta da partida depois do podio e as decisoes dos bots
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
-//   - 1 thread de plataforma por bot (bot-1, bot-2, ...)      (slide Threads de Plataforma)
 //   - 1 thread "admin" que atende o painel na porta 4445      (slide Sockets)
 //
 // Como rodar: java -cp out Servidor        (sala completada com 3 bots)
@@ -62,8 +61,9 @@ public class Servidor {
         // A primeira comeca quando o primeiro jogador entra (AtendeJogador).
         Partida partida = new Partida(agendador, mundo, SEGUNDOS_DE_INTERVALO);
 
-        // Bots completam a sala ate o minimo de tanques (cada um e uma thread).
-        Bots bots = new Bots(mundo, minimoDeTanques);
+        // Bots completam a sala ate o minimo de tanques (cada um e uma
+        // tarefa do agendador, sem thread propria).
+        Bots bots = new Bots(agendador, mundo, minimoDeTanques);
         bots.ajustar();
 
         Thread.ofPlatform().name("admin").start(new ServidorAdmin(mundo, partida));

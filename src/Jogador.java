@@ -56,7 +56,7 @@ public class Jogador {
         this.saida = saida;
     }
 
-    // Bots nao tem conexao: sao controlados por uma thread do servidor (Bot).
+    // Bots nao tem conexao: sao controlados por uma tarefa agendada (Bot).
     boolean ehBot() {
         return saida == null;
     }

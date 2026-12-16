@@ -1,3 +1,4 @@
+import java.awt.GraphicsEnvironment;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -10,7 +11,9 @@ import java.util.ArrayList;
 // [CONCEITO: Sockets > servidor iterativo]
 // O servidor do jogo e concorrente (uma thread por jogador). Este aqui atende
 // um painel de cada vez, na propria thread: so existe um painel, entao nao
-// precisa de mais.
+// precisa de mais. Por isso uma conexao muda nao pode prender a thread: se
+// ficar SEGUNDOS_SEM_COMANDO sem mandar nada, ela e fechada. O painel manda
+// STATUS 1x por segundo, entao nunca chega nesse limite.
 //
 // Protocolo (uma mensagem por writeUTF):
 //   STATUS   ->  STATUS;TICK,ms;T,...;J,...
@@ -20,6 +23,7 @@ import java.util.ArrayList;
 //   ENCERRAR     ->  OK | ERRO motivo
 public class ServidorAdmin implements Runnable {
     public static final int PORTA = 4445;
+    private static final int SEGUNDOS_SEM_COMANDO = 5;
 
     private final Mundo mundo;
     private final Partida partida;
@@ -32,6 +36,7 @@ public class ServidorAdmin implements Runnable {
     public void run() {
         try (ServerSocket servidor = new ServerSocket(PORTA)) {
             System.out.println("Painel de admin na porta " + PORTA);
+            abrirPainel(); // a porta ja esta aberta: o painel consegue conectar
             while (true) {
                 Socket conexao = servidor.accept();
                 atender(conexao);
@@ -41,9 +46,25 @@ public class ServidorAdmin implements Runnable {
         }
     }
 
+    // Abre o PainelAdmin junto com o servidor, como outro processo: ele continua
+    // falando por socket, e fechar a janela dele nao derruba o servidor.
+    private void abrirPainel() {
+        if (GraphicsEnvironment.isHeadless()) return; // maquina sem tela
+        String java = ProcessHandle.current().info().command().orElse("java");
+        try {
+            new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), "PainelAdmin")
+                    .inheritIO()  // mensagens do painel aparecem no terminal do servidor
+                    .start();
+        } catch (IOException e) {
+            System.out.println("Nao foi possivel abrir o painel: " + e.getMessage());
+        }
+    }
+
     private void atender(Socket conexao) {
         System.out.println("[admin] painel conectado: " + conexao.getRemoteSocketAddress());
         try (conexao) {
+            // read() passa a lancar SocketTimeoutException depois desse tempo
+            conexao.setSoTimeout(SEGUNDOS_SEM_COMANDO * 1000);
             DataInputStream in = new DataInputStream(conexao.getInputStream());
             DataOutputStream out = new DataOutputStream(conexao.getOutputStream());
             while (true) {

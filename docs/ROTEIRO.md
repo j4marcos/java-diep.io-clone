@@ -32,7 +32,7 @@ Cliente ── Socket ──> main (accept) ──> conexao-N    PainelAdmin ─
   leitor  <── estado ── envios (virtuais)              atualizador (1x/s)
                          ^
              agendador-1/2: relogio 33 ms, formas 500 ms, partidas
-             bot-1, bot-2...: um por bot, decide a cada 100 ms
+             tambem no agendador: uma tarefa por bot, a cada 100 ms
 ```
 
 ## Falas
@@ -75,22 +75,22 @@ Cliente ── Socket ──> main (accept) ──> conexao-N    PainelAdmin ─
    comecou. Por isso cada etapa tem um numero, e uma tarefa atrasada ve que a
    etapa mudou e nao faz nada (`terminar` e `comecarSeAindaValer`).
 
-### 4:00 a 5:15 | B: Threads de Plataforma (bots)
+### 4:00 a 5:15 | B: Pool de Threads (bots)
 
-1. `Bots.criar`: `new Thread(bot, "bot-N")`, `setDaemon(true)` e
-   `setPriority(MIN_PRIORITY)`.
-2. `Bot.run`: o laco `while (!Thread.interrupted())` com `sleep(100)`.
-3. `Bots.encerrarUm`: `interrupt()` pede para parar, `join(1000)` espera no
-   maximo 1 s e `isAlive()` confere se parou.
-4. Por que plataforma aqui: sao poucos bots, e daemon e prioridade so fazem
-   sentido em thread de plataforma (thread virtual e sempre daemon e ignora
-   a prioridade).
+1. `Bots.criar`: cada bot e uma tarefa com `scheduleWithFixedDelay` a cada
+   100 ms, sem thread propria.
+2. `Bot.run`: uma decisao por chamada, sem laco nem `sleep`. O `try/catch`
+   evita que uma excecao cancele a tarefa em silencio.
+3. `Bots.encerrarUm`: `cancel(false)` impede novas execucoes e o bot sai do
+   mundo.
+4. Por que no pool: a decisao e curta e o bot passa quase o tempo todo
+   esperando. Com 2 threads atendemos todos os bots.
 
 ### 5:15 a 7:30 | Demo (A joga, B no painel)
 
 | Passo | Quem | O que fazer | O que falar |
 |---|---|---|---|
-| 1 | B | Mostrar o painel antes de A entrar | `bot-1..3` com daemon `sim` e prioridade 1; `agendador-1/2`; `admin`; `main` |
+| 1 | B | Mostrar o painel antes de A entrar | `agendador-1/2`; `admin`; `main`; na tabela de jogadores, 3 bots com tipo `tarefa` |
 | 2 | A | Abrir o cliente e entrar | No painel aparece `conexao-1`, tipo `virtual`, e um bot sai (entrou humano, sai um bot) |
 | 3 | B | Apontar a linha da `conexao-1` | Estado `WAITING`: a thread virtual parada no `readUTF` liberou a portadora |
 | 4 | B | Apontar a linha da `main` | Estado `RUNNABLE`, mesmo parada no `accept()`: thread de plataforma parada em I/O aparece assim |
@@ -106,7 +106,8 @@ do `schedule` da `Partida`.
 - Os dados compartilhados (`Mundo`) usam `synchronized` com **lock curto**:
   o estado e montado dentro do lock e enviado fora dele.
 - Resumo: virtual para o que espera rede (uma por conexao), plataforma para
-  poucas threads de controle, pool agendado para tarefas com tempo.
+  poucas threads de controle, pool agendado para tarefas com tempo (bots
+  inclusive).
 
 ## Perguntas provaveis
 
@@ -115,9 +116,10 @@ Cada jogador passa quase todo o tempo parado no `readUTF`. Uma thread virtual
 parada nao ocupa thread do sistema: ela sai da portadora, que fica livre para
 outra. Com plataforma, 1000 jogadores seriam 1000 threads do sistema.
 
-**Por que plataforma para os bots?**
-Sao poucos e queriamos mostrar `setDaemon`, `setPriority` e `join`. Em thread
-virtual, `isDaemon()` e sempre `true` e `setPriority` nao tem efeito.
+**Por que os bots nao tem thread propria?**
+Cada decisao e curta e o resto e espera. O agendador cuida do intervalo, e as
+mesmas 2 threads atendem todos os bots. Para parar um bot basta o `cancel`,
+sem `interrupt` nem `join`.
 
 **O que e thread portadora?**
 E a thread de plataforma (do `ForkJoinPool`) que executa a thread virtual
@@ -147,8 +149,8 @@ Nao: se a tarefa ja comecou a rodar, `cancel(false)` nao para. Por isso o
 numero da etapa: a tarefa velha ve que a etapa mudou e retorna.
 
 **Por que `synchronized` no `Mundo`?**
-Varias threads mexem na mesma lista de jogadores: conexoes, bots, relogio e
-admin. Sem exclusao mutua, uma pode ler a lista no meio de uma alteracao
+Varias threads mexem na mesma lista de jogadores: conexoes, relogio, bots
+(nas threads do agendador) e admin. Sem exclusao mutua, uma pode ler a lista no meio de uma alteracao
 (`ConcurrentModificationException` ou dado errado).
 
 **Por que o envio fica fora do lock?**

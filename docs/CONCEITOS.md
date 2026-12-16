@@ -30,9 +30,6 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Threads Virtuais | thread portadora visivel no log (`VirtualThread[#69,conexao-20]/runnable@ForkJoinPool-1-worker-20`) | `AtendeJogador.run` (log de entrada) |
 | Threads Virtuais | `newVirtualThreadPerTaskExecutor`, uma thread por envio de estado | `Mundo.enviarEstadoParaTodos` |
 | Threads de Plataforma | `Thread.ofPlatform().name(...).start` | `Cliente.main` (thread "leitor") |
-| Threads de Plataforma | `new Thread(runnable, nome)`, `setDaemon`, `setPriority(MIN_PRIORITY)` | `Bots.criar` |
-| Threads de Plataforma | laco com `Thread.interrupted()` + `sleep`, saida por `InterruptedException` | `Bot.run` |
-| Threads de Plataforma | `interrupt` + `join(timeout)` + `isAlive` para encerrar um bot | `Bots.encerrarUm` |
 | Threads de Plataforma | `getAllStackTraces`, `getState`, `isDaemon`, `getPriority` | `ServidorAdmin.threadsDePlataforma` |
 | Threads Virtuais | `isVirtual`, estado de uma thread virtual parada no `readUTF` | `Mundo.jogadoresParaAdmin` |
 | Threads Virtuais | `interrupt` acorda uma thread virtual parada em I/O de socket | `Mundo.expulsar` |
@@ -41,6 +38,8 @@ codigo **e** uma linha aqui. Referencie classe/metodo, nao numero de linha
 | Pool de Threads | `scheduleWithFixedDelay` (intervalo entre execucoes) | `Servidor.main` -> `Mundo.criarForma` |
 | Pool de Threads | `schedule` (execucao unica) encadeado: fim da partida -> inicio da proxima | `Partida.comecar`, `Partida.terminar` |
 | Pool de Threads | `ScheduledFuture.cancel` e por que ele nao para uma tarefa ja iniciada | `Partida.reiniciar`, `Partida.terminar` |
+| Pool de Threads | uma tarefa periodica por bot, no lugar de uma thread por bot | `Bots.criar`, `Bot.run` |
+| Pool de Threads | `ScheduledFuture.cancel` para encerrar um bot | `Bots.encerrarUm` |
 | Pool de Threads | `scheduleAtFixedRate` para consultar o servidor 1x por segundo | `PainelAdmin.main` |
 
 ## Extras (fora dos slides)

@@ -6,7 +6,7 @@ import java.util.concurrent.Executors;
 // O estado do jogo: jogadores, balas, formas e a fase da partida.
 //
 // [EXTRA: synchronized (exclusao mutua)]
-// Varias threads usam este objeto: as dos jogadores, as dos bots, as do pool
+// Varias threads usam este objeto: as dos jogadores, as do pool
 // agendador (relogio, formas, partida) e as de envio. Por isso os metodos que
 // mexem nas listas sao synchronized: uma thread por vez.
 public class Mundo {
@@ -121,9 +121,14 @@ public class Mundo {
     public synchronized String jogadoresParaAdmin() {
         String texto = "";
         for (Jogador j : jogadores) {
-            Thread t = j.thread;
-            texto += ";J," + j.id + "," + j.nome + "," + j.endereco + "," + t.getName()
-                    + "," + t.getState() + "," + (t.isVirtual() ? "virtual" : "plataforma");
+            texto += ";J," + j.id + "," + j.nome + "," + j.endereco + ",";
+            if (j.ehBot()) {
+                texto += "agendador,-,tarefa"; // bot nao tem thread propria
+            } else {
+                Thread t = j.thread;
+                texto += t.getName() + "," + t.getState() + ","
+                        + (t.isVirtual() ? "virtual" : "plataforma");
+            }
         }
         return texto;
     }
@@ -149,7 +154,7 @@ public class Mundo {
         return humanos;
     }
 
-    // ---------- chamado pelas threads dos bots (Bot) ----------
+    // ---------- chamado pelas tarefas dos bots (Bot) ----------
 
     // Alvo do bot: inimigo vivo a menos de 350 px ou, se nao houver, a forma
     // mais proxima. Devolve {alvoX, alvoY, botX, botY}, ou null se nao tiver alvo.

@@ -1,10 +1,7 @@
-// Tanque controlado pelo computador. Cada bot roda na sua thread (Bots.criar).
+// Tanque controlado pelo computador. O bot nao tem thread propria: cada chamada
+// de run() e uma decisao, e o agendador (Bots.criar) chama run() a cada 100 ms.
 // Parecido com o AtendeJogador, mas em vez de ler comandos do socket ele
-// decide sozinho a cada 100 ms, usando os mesmos metodos do Mundo.
-//
-// [CONCEITO: Threads de Plataforma > sleep + interrupt]
-// Para parar o bot, Bots chama interrupt(): o sleep() lanca InterruptedException
-// (ou o laco ve Thread.interrupted()) e o bot sai do mundo.
+// decide sozinho, usando os mesmos metodos do Mundo.
 public class Bot implements Runnable {
     public static final int MS_ENTRE_DECISOES = 100;
 
@@ -16,20 +13,15 @@ public class Bot implements Runnable {
         this.jogador = jogador;
     }
 
+    // Roda em uma das threads do agendador. Nao tem laco nem sleep: quem cuida
+    // do intervalo e o agendador, e a thread fica livre entre uma decisao e outra.
     public void run() {
-        jogador.thread = Thread.currentThread();
-        mundo.adicionar(jogador);
-        System.out.println("[bot] " + jogador.nome + " entrou. Thread: " + Thread.currentThread());
+        // try/catch: se uma excecao escapar, o agendador cancela a tarefa em
+        // silencio e o bot "congela".
         try {
-            while (!Thread.interrupted()) {
-                pensar();
-                Thread.sleep(MS_ENTRE_DECISOES);
-            }
-        } catch (InterruptedException e) {
-            // interrupt() chegou enquanto o bot dormia: hora de parar
-        } finally {
-            mundo.remover(jogador);
-            System.out.println("[bot] " + jogador.nome + " saiu.");
+            pensar();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
