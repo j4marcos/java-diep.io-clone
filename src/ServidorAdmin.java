@@ -17,13 +17,16 @@ import java.util.ArrayList;
 //     T,nome,estado,daemon,prioridade                       thread de plataforma
 //     J,id,nome,endereco,thread,estadoDaThread,tipoDaThread  jogador ou bot
 //   EXPULSAR id  ->  OK nome | ERRO motivo
+//   ENCERRAR     ->  OK | ERRO motivo
 public class ServidorAdmin implements Runnable {
     public static final int PORTA = 4445;
 
     private final Mundo mundo;
+    private final Partida partida;
 
-    public ServidorAdmin(Mundo mundo) {
+    public ServidorAdmin(Mundo mundo, Partida partida) {
         this.mundo = mundo;
+        this.partida = partida;
     }
 
     public void run() {
@@ -49,6 +52,8 @@ public class ServidorAdmin implements Runnable {
                     out.writeUTF(status());
                 } else if (comando.startsWith("EXPULSAR ")) {
                     out.writeUTF(expulsar(comando.substring(9)));
+                } else if (comando.equals("ENCERRAR")) {
+                    out.writeUTF(partida.encerrar() ? "OK" : "ERRO a partida ja foi encerrada");
                 } else {
                     out.writeUTF("ERRO comando desconhecido");
                 }

@@ -1,9 +1,11 @@
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -34,6 +36,11 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
     // Canto superior esquerdo da janela, em coordenadas do mapa.
     // So a thread do Swing usa (desenho e mouse).
     private int cameraX, cameraY;
+
+    // Areas clicaveis da interface (em unidades da interface), preenchidas no
+    // desenho; null = o botao nao esta na tela. So a thread do Swing usa.
+    private final Rectangle[] botoesUpgrade = new Rectangle[Jogador.NOME_UPGRADE.length];
+    private final Rectangle[] cartoesClasse = new Rectangle[3]; // Duplo, Sniper, Metralhadora
 
     public TelaJogo(int meuId, DataOutputStream out) {
         this.meuId = meuId;
@@ -93,10 +100,9 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         int segundosParaRenascer = 0;
         String destruidoPor = "";
 
-        // cabecalho: ESTADO,fase,segundosRestantes
+        // cabecalho: ESTADO,fase
         String[] cabecalho = itens[0].split(",");
-        boolean emIntervalo = cabecalho.length > 2 && cabecalho[1].equals("1");
-        int segundosRestantes = cabecalho.length > 2 ? Integer.parseInt(cabecalho[2]) : 0;
+        boolean emIntervalo = cabecalho.length > 1 && cabecalho[1].equals("1");
         int meuXp = 0, meuNivel = 1, meusPontosDeUpgrade = 0, minhaClasse = Jogador.BASICO;
         int[] meusUpgrades = new int[4];
 
@@ -162,16 +168,16 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
         desenharBarraDeXp(g, meuXp, meuNivel);
         desenharUpgrades(g, meusPontosDeUpgrade, meusUpgrades);
-        if (minhaClasse == Jogador.BASICO && meuNivel >= Jogador.NIVEL_CLASSE) {
-            desenharEscolhaDeClasse(g);
-        }
-
         desenharPlacar(g, placar);
         desenharAvisos(g, avisos);
-        desenharRelogio(g, segundosRestantes, emIntervalo);
+
+        // depois do placar e dos avisos, para os cartoes ficarem por cima
+        boolean podeEscolher = !emIntervalo && minhaClasse == Jogador.BASICO
+                && meuNivel >= Jogador.NIVEL_CLASSE;
+        desenharEscolhaDeClasse(g, podeEscolher);
 
         if (emIntervalo) {
-            desenharPodio(g, podio, segundosRestantes);
+            desenharPodio(g, podio);
         } else if (segundosParaRenascer > 0) {
             desenharTelaDeMorte(g, destruidoPor, segundosParaRenascer);
         }
@@ -217,20 +223,6 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         return (int) Math.ceil(getHeight() / escalaUi());
     }
 
-    // Tempo que falta (m:ss) no topo, no centro.
-    private void desenharRelogio(Graphics2D g, int segundos, boolean emIntervalo) {
-        String texto = String.format("%d:%02d", segundos / 60, segundos % 60);
-        if (emIntervalo) texto = "Intervalo";
-        int largura = g.getFontMetrics().stringWidth(texto) + 20;
-        int x = (larguraUi() - largura) / 2;
-        g.setColor(new Color(0, 0, 0, 60));
-        // janela estreita: o relogio desce para baixo do placar
-        int y = larguraUi() < 470 ? 134 : 6;
-        g.fillRoundRect(x, y, largura, 22, 10, 10);
-        g.setColor(!emIntervalo && segundos <= 10 ? new Color(200, 30, 30) : Color.BLACK);
-        g.drawString(texto, x + 10, y + 16);
-    }
-
     // Escurece a tela e mostra quem destruiu e quanto falta para renascer.
     private void desenharTelaDeMorte(Graphics2D g, String destruidoPor, int segundos) {
         g.setColor(new Color(0, 0, 0, 90));
@@ -245,8 +237,8 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         escreverNoCentro(g, "Renascendo em " + segundos + "...", alturaUi() / 2 + 18);
     }
 
-    // Fim de partida: os 3 primeiros e o tempo ate a proxima.
-    private void desenharPodio(Graphics2D g, ArrayList<String[]> podio, int segundos) {
+    // Fim de partida: os 3 primeiros e o aviso de nova partida.
+    private void desenharPodio(Graphics2D g, ArrayList<String[]> podio) {
         int largura = 320, altura = 60 + podio.size() * 22 + 30;
         int x = (larguraUi() - largura) / 2;
         int y = (alturaUi() - altura) / 2;
@@ -268,7 +260,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             linha += 22;
         }
         g.setColor(Color.WHITE);
-        escreverNoCentro(g, "Proxima partida em " + segundos + " s", linha + 10);
+        escreverNoCentro(g, "Nova partida em instantes...", linha + 10);
     }
 
     private void escreverNoCentro(Graphics2D g, String texto, int y) {
@@ -338,16 +330,56 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         g.drawString(texto, x + 10, y + altura - 3);
     }
 
-    // Aviso acima da barra de XP: ja pode escolher uma classe.
-    private void desenharEscolhaDeClasse(Graphics2D g) {
-        String texto = "Escolha sua classe:   [Z] Duplo    [X] Sniper    [C] Metralhadora";
-        int largura = g.getFontMetrics().stringWidth(texto) + 20;
-        int x = (larguraUi() - largura) / 2;
-        int y = alturaUi() - 60;
-        g.setColor(new Color(30, 130, 60));
-        g.fillRoundRect(x, y, largura, 22, 10, 10);
-        g.setColor(Color.WHITE);
-        g.drawString(texto, x + 10, y + 16);
+    // Cartoes no alto da tela, um por classe (clique ou tecla Z, X, C).
+    private void desenharEscolhaDeClasse(Graphics2D g, boolean visivel) {
+        int largura = 96, altura = 124, vao = 8;
+        int x = (larguraUi() - 3 * largura - 2 * vao) / 2;
+        int y = 40;
+
+        for (int i = 0; i < cartoesClasse.length; i++) {
+            cartoesClasse[i] = visivel
+                    ? new Rectangle(x + i * (largura + vao), y, largura, altura) : null;
+        }
+        if (!visivel) return;
+
+        g.setColor(Color.BLACK);
+        escreverNoCentro(g, "Escolha sua classe", y - 8);
+
+        String[] teclas = {"Z", "X", "C"};
+        String[][] descricoes = {
+            {"dois canhoes", "lado a lado"},
+            {"forte e longe", "recarga lenta"},
+            {"tiros rapidos", "e espalhados"}
+        };
+        Font normal = g.getFont();
+        for (int i = 0; i < cartoesClasse.length; i++) {
+            Rectangle r = cartoesClasse[i];
+            int classe = Jogador.DUPLO + i;
+            int meio = r.x + r.width / 2;
+
+            g.setColor(new Color(250, 250, 250, 235));
+            g.fillRoundRect(r.x, r.y, r.width, r.height, 12, 12);
+            g.setColor(new Color(30, 130, 60));
+            g.drawRoundRect(r.x, r.y, r.width, r.height, 12, 12);
+
+            // miniatura do tanque da classe, apontando para a direita
+            desenharCanhoes(g, meio - 10, r.y + 34, 0, classe);
+            desenharCorpo(g, meio - 10, r.y + 34, new Color(60, 170, 90));
+
+            g.setColor(Color.BLACK);
+            g.setFont(normal.deriveFont(Font.BOLD));
+            escreverCentrado(g, Jogador.NOME_CLASSE[classe], meio, r.y + 70);
+            g.setFont(normal.deriveFont(10f));
+            escreverCentrado(g, descricoes[i][0], meio, r.y + 86);
+            escreverCentrado(g, descricoes[i][1], meio, r.y + 98);
+            g.setColor(new Color(30, 130, 60));
+            escreverCentrado(g, "clique ou [" + teclas[i] + "]", meio, r.y + 115);
+            g.setFont(normal);
+        }
+    }
+
+    private void escreverCentrado(Graphics2D g, String texto, int meio, int y) {
+        g.drawString(texto, meio - g.getFontMetrics().stringWidth(texto) / 2, y);
     }
 
     // Painel de upgrades no canto inferior esquerdo: [tecla] nome e 5 quadradinhos.
@@ -366,6 +398,18 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             for (int n = 0; n < Jogador.UPGRADE_MAXIMO; n++) {
                 g.setColor(n < upgrades[i] ? new Color(80, 160, 230) : new Color(200, 200, 200));
                 g.fillRect(x + 110 + n * 14, linha - 10, 12, 10);
+            }
+
+            // botao +: so quando ha ponto para gastar e o atributo nao esta no maximo
+            botoesUpgrade[i] = null;
+            if (pontosDisponiveis > 0 && upgrades[i] < Jogador.UPGRADE_MAXIMO) {
+                Rectangle r = new Rectangle(x + 116 + Jogador.UPGRADE_MAXIMO * 14, linha - 13, 16, 16);
+                botoesUpgrade[i] = r;
+                g.setColor(new Color(30, 130, 60));
+                g.fillRoundRect(r.x, r.y, r.width, r.height, 6, 6);
+                g.setColor(Color.WHITE);
+                g.fillRect(r.x + 4, r.y + 7, 8, 2);
+                g.fillRect(r.x + 7, r.y + 4, 2, 8);
             }
         }
     }
@@ -407,24 +451,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                                 int vida, int vidaMax, String nome, boolean souEu) {
         int r = Jogador.RAIO;
 
-        // canhoes: o formato depende da classe (mesmas posicoes de Mundo.disparar)
-        if (classe == Jogador.DUPLO) {
-            desenharCano(g, x, y, angulo, 8, r * 1.9, 10, 10);
-            desenharCano(g, x, y, angulo, -8, r * 1.9, 10, 10);
-        } else if (classe == Jogador.SNIPER) {
-            desenharCano(g, x, y, angulo, 0, r * 2.5, 11, 11);
-        } else if (classe == Jogador.METRALHADORA) {
-            desenharCano(g, x, y, angulo, 0, r * 1.8, 11, 24); // abre na ponta
-        } else {
-            desenharCano(g, x, y, angulo, 0, r * 1.9, 12, 12);
-        }
+        desenharCanhoes(g, x, y, angulo, classe);
 
         // corpo: verde se for eu, laranja se for inimigo
-        if (souEu) g.setColor(new Color(60, 170, 90));
-        else g.setColor(new Color(230, 120, 40));
-        g.fillOval(x - r, y - r, r * 2, r * 2);
-        g.setColor(Color.DARK_GRAY);
-        g.drawOval(x - r, y - r, r * 2, r * 2);
+        desenharCorpo(g, x, y, souEu ? new Color(60, 170, 90) : new Color(230, 120, 40));
 
         // barra de vida embaixo
         int largura = r * 2;
@@ -436,6 +466,29 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         // nome em cima
         g.setColor(Color.BLACK);
         g.drawString(nome, x - r, y - r - 6);
+    }
+
+    // Canhoes: o formato depende da classe (mesmas posicoes de Mundo.disparar).
+    private void desenharCanhoes(Graphics2D g, int x, int y, double angulo, int classe) {
+        int r = Jogador.RAIO;
+        if (classe == Jogador.DUPLO) {
+            desenharCano(g, x, y, angulo, 8, r * 1.9, 10, 10);
+            desenharCano(g, x, y, angulo, -8, r * 1.9, 10, 10);
+        } else if (classe == Jogador.SNIPER) {
+            desenharCano(g, x, y, angulo, 0, r * 2.5, 11, 11);
+        } else if (classe == Jogador.METRALHADORA) {
+            desenharCano(g, x, y, angulo, 0, r * 1.8, 11, 24); // abre na ponta
+        } else {
+            desenharCano(g, x, y, angulo, 0, r * 1.9, 12, 12);
+        }
+    }
+
+    private void desenharCorpo(Graphics2D g, int x, int y, Color cor) {
+        int r = Jogador.RAIO;
+        g.setColor(cor);
+        g.fillOval(x - r, y - r, r * 2, r * 2);
+        g.setColor(Color.DARK_GRAY);
+        g.drawOval(x - r, y - r, r * 2, r * 2);
     }
 
     // Um cano: retangulo (ou trapezio) girado no angulo da mira.
@@ -513,8 +566,27 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         enviar("MIRA " + (e.getX() + cameraX) + " " + (e.getY() + cameraY));
     }
 
+    // Comando do botao que esta embaixo do mouse, ou null se nao ha nenhum.
+    private String comandoEm(MouseEvent e) {
+        int x = (int) (e.getX() / escalaUi());
+        int y = (int) (e.getY() / escalaUi());
+        for (int i = 0; i < botoesUpgrade.length; i++) {
+            if (botoesUpgrade[i] != null && botoesUpgrade[i].contains(x, y)) {
+                return "UPGRADE " + i;
+            }
+        }
+        for (int i = 0; i < cartoesClasse.length; i++) {
+            if (cartoesClasse[i] != null && cartoesClasse[i].contains(x, y)) {
+                return "CLASSE " + (Jogador.DUPLO + i);
+            }
+        }
+        return null;
+    }
+
     @Override
     public void mouseMoved(MouseEvent e) {
+        setCursor(Cursor.getPredefinedCursor(
+                comandoEm(e) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
         enviarMira(e);
     }
 
@@ -525,7 +597,9 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
     @Override
     public void mousePressed(MouseEvent e) {
-        enviar("ATIRAR 1");
+        // clique em um botao da interface nao atira
+        String comando = comandoEm(e);
+        enviar(comando != null ? comando : "ATIRAR 1");
     }
 
     @Override

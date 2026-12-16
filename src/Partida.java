@@ -2,67 +2,49 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-// Tempo das partidas: jogando -> intervalo com podio -> nova partida -> ...
+// Partida infinita: so termina quando o admin manda encerrar.
+// Ai mostra o podio por alguns segundos e comeca uma nova.
 //
 // [CONCEITO: Pool de Threads > schedule + ScheduledFuture.cancel]
-// Cada etapa agenda a proxima com schedule(), que roda uma unica vez depois
-// do tempo pedido. Nenhuma thread fica esperando o tempo passar.
+// O fim do intervalo e agendado com schedule(), que roda uma unica vez.
+// Nenhuma thread fica esperando o tempo passar.
 //
-// Chamado pelas threads dos jogadores (reiniciar) e pelo pool agendador
-// (terminar, comecar), por isso synchronized. Ordem dos locks: Partida -> Mundo.
+// Chamado pelas threads dos jogadores (reiniciar), pela thread do admin
+// (encerrar) e pelo pool agendador (fim do intervalo), por isso synchronized.
+// Ordem dos locks: Partida -> Mundo.
 public class Partida {
     private final ScheduledExecutorService agendador;
     private final Mundo mundo;
-    private final int segundosDeJogo;
     private final int segundosDeIntervalo;
 
-    private ScheduledFuture<?> proximaEtapa;  // tarefa agendada para a proxima troca
-    private int etapa;                        // numero da etapa atual (so aumenta)
+    private ScheduledFuture<?> proximaPartida;  // tarefa agendada para o fim do intervalo
+    private boolean emIntervalo;
 
-    public Partida(ScheduledExecutorService agendador, Mundo mundo,
-                   int segundosDeJogo, int segundosDeIntervalo) {
+    public Partida(ScheduledExecutorService agendador, Mundo mundo, int segundosDeIntervalo) {
         this.agendador = agendador;
         this.mundo = mundo;
-        this.segundosDeJogo = segundosDeJogo;
         this.segundosDeIntervalo = segundosDeIntervalo;
     }
 
-    // Comeca uma partida nova e agenda o fim dela.
-    public synchronized void comecar() {
-        etapa++;
-        int minhaEtapa = etapa;
-        mundo.comecarPartida(segundosDeJogo);
-        proximaEtapa = agendador.schedule(() -> terminar(minhaEtapa),
-                segundosDeJogo, TimeUnit.SECONDS);
-        System.out.println("[partida] comecou (" + segundosDeJogo + " s)");
-    }
-
-    // Alguem entrou com o servidor vazio: em vez de cair no fim de uma partida
-    // sem ninguem, cancela o que estava agendado e comeca do zero.
-    // (Tambem e assim que a primeira partida comeca.)
+    // Comeca uma partida nova (a primeira, quando o primeiro jogador entra).
     public synchronized void reiniciar() {
-        if (proximaEtapa != null) {
-            proximaEtapa.cancel(false);
+        if (proximaPartida != null) {
+            proximaPartida.cancel(false);
         }
-        comecar();
+        emIntervalo = false;
+        mundo.comecarPartida();
+        System.out.println("[partida] comecou");
     }
 
-    // ---------- tarefas agendadas (rodam em uma thread do pool) ----------
-
-    // cancel() nao para uma tarefa que ja comecou. Se o tempo acabar junto com
-    // um reiniciar(), esta tarefa chega atrasada: a etapa mudou e ela nao faz nada.
-    private synchronized void terminar(int etapaAgendada) {
-        if (etapaAgendada != etapa) return;
-        etapa++;
-        int minhaEtapa = etapa;
-        mundo.terminarPartida(segundosDeIntervalo);
-        proximaEtapa = agendador.schedule(() -> comecarSeAindaValer(minhaEtapa),
-                segundosDeIntervalo, TimeUnit.SECONDS);
-        System.out.println("[partida] terminou; proxima em " + segundosDeIntervalo + " s");
-    }
-
-    private synchronized void comecarSeAindaValer(int etapaAgendada) {
-        if (etapaAgendada != etapa) return;
-        comecar();
+    // Botao do painel de admin. Devolve false se ja estiver no intervalo.
+    public synchronized boolean encerrar() {
+        if (emIntervalo) {
+            return false;
+        }
+        emIntervalo = true;
+        mundo.terminarPartida();
+        proximaPartida = agendador.schedule(this::reiniciar, segundosDeIntervalo, TimeUnit.SECONDS);
+        System.out.println("[partida] encerrada pelo admin; nova em " + segundosDeIntervalo + " s");
+        return true;
     }
 }

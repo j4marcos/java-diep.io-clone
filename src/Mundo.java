@@ -36,9 +36,8 @@ public class Mundo {
     private int proximoId = 1;
     private int tick;             // quantos ticks o jogo ja rodou
 
-    // Fase da partida (quem muda e a classe Partida, com tarefas agendadas)
+    // Fase da partida (quem muda e a classe Partida)
     private boolean emIntervalo;      // true = partida acabou, mostrando o podio
-    private long fimDaEtapa;          // hora (System.currentTimeMillis) em que a fase acaba
     private String podio = "";        // itens P do protocolo, montados no fim da partida
 
     private double msDoUltimoTick;    // quanto o ultimo tick demorou (para o painel)
@@ -188,12 +187,11 @@ public class Mundo {
         return new double[] {melhorX, melhorY, bot.x, bot.y};
     }
 
-    // ---------- chamados pela Partida (tarefas agendadas) ----------
+    // ---------- chamados pela Partida ----------
 
     // Zera todo mundo (XP, nivel, upgrades, classe, abates) e limpa a arena.
-    public synchronized void comecarPartida(int segundos) {
+    public synchronized void comecarPartida() {
         emIntervalo = false;
-        fimDaEtapa = System.currentTimeMillis() + segundos * 1000L;
         podio = "";
         balas.clear();
         formas.clear();
@@ -213,9 +211,8 @@ public class Mundo {
     }
 
     // Congela o jogo e monta o podio com os 3 primeiros por XP.
-    public synchronized void terminarPartida(int segundosDeIntervalo) {
+    public synchronized void terminarPartida() {
         emIntervalo = true;
-        fimDaEtapa = System.currentTimeMillis() + segundosDeIntervalo * 1000L;
         balas.clear();
 
         ArrayList<Jogador> ordem = new ArrayList<>(jogadores);
@@ -372,9 +369,7 @@ public class Mundo {
     // Estado inteiro do jogo no formato do protocolo (ver README).
     // Formas vem primeiro porque o cliente desenha na ordem recebida.
     public synchronized String estadoComoTexto() {
-        long restante = Math.max(0, fimDaEtapa - System.currentTimeMillis());
-        int segundosRestantes = (int) ((restante + 999) / 1000); // arredonda para cima
-        String texto = "ESTADO," + (emIntervalo ? 1 : 0) + "," + segundosRestantes;
+        String texto = "ESTADO," + (emIntervalo ? 1 : 0);
         for (Forma f : formas) {
             texto += ";F," + f.tipo + "," + (int) f.x + "," + (int) f.y
                     + "," + (f.vida * 100 / Forma.VIDA[f.tipo]);

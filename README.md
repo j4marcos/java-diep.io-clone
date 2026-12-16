@@ -31,9 +31,8 @@ Precisa de Java 21 ou mais novo (usa threads virtuais).
 javac -d out src/*.java
 
 # terminal 1: servidor
-java -cp out Servidor             # partidas de 3 minutos, sala completada com bots ate 3 tanques
-java -cp out Servidor 60          # partidas de 60 segundos (bom para testar)
-java -cp out Servidor 60 6        # 60 segundos e pelo menos 6 tanques (0 = sem bots)
+java -cp out Servidor             # partida infinita, sala completada com bots ate 3 tanques
+java -cp out Servidor 6           # pelo menos 6 tanques (0 = sem bots)
 
 # terminal 2, 3, ...: um cliente por jogador
 java -cp out Cliente              # servidor na mesma maquina
@@ -46,14 +45,14 @@ java -cp out PainelAdmin 192.168.0.10
 
 O mapa tem 1600x1200. A janela pode ser redimensionada (ou maximizada) e a camera acompanha o seu tanque.
 
-Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** gasta pontos de upgrade (recarga, dano, velocidade, vida), **Z/X/C** escolhe a classe no nivel 5 (duplo, sniper, metralhadora).
+Controles: **WASD** move, **mouse** mira, **segurar o botao** atira, **1-4** ou o botao **+** gasta pontos de upgrade (recarga, dano, velocidade, vida), **Z/X/C** ou um clique no cartao escolhe a classe no nivel 5 (duplo, sniper, metralhadora).
 
 # Como funciona
 
 | Arquivo | O que faz |
 |---|---|
 | `Servidor.java` | `ServerSocket` na porta 4444; 1 thread virtual por jogador; pool agendado com o relogio do jogo (`scheduleAtFixedRate`, ~30x por segundo) e a criacao de formas (`scheduleWithFixedDelay`) |
-| `Partida.java` | Tempo das partidas e intervalo com podio, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
+| `Partida.java` | Partida infinita; o admin encerra, mostra o podio e a nova comeca, com `schedule` (execucao unica) e `ScheduledFuture.cancel` |
 | `Bot.java` | Tanque controlado pelo computador: uma thread de plataforma que decide a cada 100 ms (`sleep`) e para com `interrupt` |
 | `Bots.java` | Completa a sala com bots: cria (`setDaemon`, `setPriority`) quando falta gente e encerra (`interrupt` + `join`) quando entra um humano |
 | `ServidorAdmin.java` | Segundo `ServerSocket` (porta 4445), iterativo, que responde o estado das threads e dos jogadores ao painel |
@@ -82,8 +81,8 @@ Servidor -> cliente:
 
 ```
 ID 3              resposta ao NOME
-ESTADO,fase,segundos;F,...;J,...;B,...;K,...;P,...;EU,...   ~30x por segundo, itens separados por ";":
-  ESTADO,fase,segundos                                 fase 0 = jogando, 1 = intervalo; tempo restante
+ESTADO,fase;F,...;J,...;B,...;K,...;P,...;EU,...   ~30x por segundo, itens separados por ";":
+  ESTADO,fase                                          fase 0 = jogando, 1 = intervalo
   F,tipo,x,y,vida%                                     forma (0 quadrado, 1 triangulo, 2 pentagono)
   J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome    jogador
   B,x,y                                                bala

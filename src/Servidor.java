@@ -12,14 +12,13 @@ import java.util.concurrent.TimeUnit;
 //   - 1 thread virtual por jogador: le os comandos dele       (slide Sockets / Threads Virtuais)
 //   - 2 threads do pool agendado (agendador-1, agendador-2)   (slide Pool de Threads)
 //     que executam as tarefas agendadas: relogio do jogo, criacao de formas
-//     e o fim/inicio das partidas
+//     e a volta da partida depois do podio
 //   - threads virtuais de envio: uma por envio de estado      (slide Threads Virtuais)
 //   - 1 thread de plataforma por bot (bot-1, bot-2, ...)      (slide Threads de Plataforma)
 //   - 1 thread "admin" que atende o painel na porta 4445      (slide Sockets)
 //
-// Como rodar: java -cp out Servidor          (partidas de 180 s, sala completada com 3 bots)
-//             java -cp out Servidor 60       (partidas de 60 s, bom para testar)
-//             java -cp out Servidor 60 6     (60 s e pelo menos 6 tanques; 0 = sem bots)
+// Como rodar: java -cp out Servidor        (sala completada com 3 bots)
+//             java -cp out Servidor 6      (pelo menos 6 tanques; 0 = sem bots)
 public class Servidor {
     public static final int PORTA = 4444;
     public static final int MS_POR_TICK = 33; // ~30 atualizacoes por segundo
@@ -27,13 +26,9 @@ public class Servidor {
     public static final int SEGUNDOS_DE_INTERVALO = 10; // podio entre partidas
 
     public static void main(String[] args) throws IOException {
-        int segundosDePartida = 180;
-        if (args.length > 0) {
-            segundosDePartida = Integer.parseInt(args[0]);
-        }
         int minimoDeTanques = 3;
-        if (args.length > 1) {
-            minimoDeTanques = Integer.parseInt(args[1]);
+        if (args.length > 0) {
+            minimoDeTanques = Integer.parseInt(args[0]);
         }
 
         Mundo mundo = new Mundo();
@@ -63,15 +58,15 @@ public class Servidor {
         // "Fixed delay": aqui so importa o intervalo entre uma e outra, nao o ritmo.
         agendador.scheduleWithFixedDelay(mundo::criarForma, 0, 500, TimeUnit.MILLISECONDS);
 
-        // Partidas com tempo: usam schedule() (execucao unica) no mesmo pool.
-        // A primeira partida comeca quando o primeiro jogador entra (AtendeJogador).
-        Partida partida = new Partida(agendador, mundo, segundosDePartida, SEGUNDOS_DE_INTERVALO);
+        // A partida nao tem tempo: so acaba quando o admin manda (ServidorAdmin).
+        // A primeira comeca quando o primeiro jogador entra (AtendeJogador).
+        Partida partida = new Partida(agendador, mundo, SEGUNDOS_DE_INTERVALO);
 
         // Bots completam a sala ate o minimo de tanques (cada um e uma thread).
         Bots bots = new Bots(mundo, minimoDeTanques);
         bots.ajustar();
 
-        Thread.ofPlatform().name("admin").start(new ServidorAdmin(mundo));
+        Thread.ofPlatform().name("admin").start(new ServidorAdmin(mundo, partida));
 
         // [CONCEITO: Sockets > ServerSocket + accept (servidor concorrente)]
         // Socket de acesso: aceita conexoes para sempre.
