@@ -7,11 +7,10 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
-import java.awt.event.MouseMotionListener;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -20,11 +19,11 @@ import javax.swing.JPanel;
 // [EXTRA: Swing] Painel que desenha o jogo e le teclado/mouse.
 //
 // - JPanel: uma area da janela onde podemos desenhar (metodo paintComponent)
-// - KeyListener: o Java chama keyPressed/keyReleased quando uma tecla e apertada/solta
-// - MouseListener / MouseMotionListener: o Java chama quando o mouse clica/se move
+// - KeyAdapter: o Java chama keyPressed/keyReleased quando uma tecla e apertada/solta
+// - MouseAdapter: o Java chama quando o mouse clica/se move
 //
 // Esses metodos sao chamados pela thread do Swing, e so ela escreve no socket.
-public class TelaJogo extends JPanel implements KeyListener, MouseListener, MouseMotionListener {
+public class TelaJogo extends JPanel {
     private int meuId;
     private DataOutputStream out;
     private String estado = "ESTADO";   // ultimo estado recebido do servidor
@@ -48,9 +47,10 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         setPreferredSize(new Dimension(800, 600));  // tamanho inicial; a janela pode ser redimensionada
         setBackground(new Color(190, 190, 190)); // cor de fora do mapa
         setFocusable(true);
-        addKeyListener(this);
-        addMouseListener(this);
-        addMouseMotionListener(this);
+        addKeyListener(new Teclado());
+        Mouse mouse = new Mouse();
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
     }
 
     // [EXTRA: synchronized (estado compartilhado entre 2 threads)]
@@ -86,7 +86,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         Graphics2D g = (Graphics2D) g1;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        // ESTADO,fase,segundos;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...
+        // ESTADO,fase;F,...;J,id,x,y,angulo,vida,vidaMax,pontos,xp,nivel,classe,nome;...
         //   ;B,...;K,...;P,...;EU,...
         String[] itens = getEstado().split(";");
         moverCamera(itens);
@@ -133,7 +133,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
                 int xp = Integer.parseInt(c[8]);
                 int nivel = Integer.parseInt(c[9]);
                 int classe = Integer.parseInt(c[10]);
-                String nome = c.length > 11 ? c[11] : "";
+                String nome = c[11];
                 if (vida > 0) { // tanque destruido (esperando renascer) nao aparece
                     desenharTanque(g, x, y, angulo, classe, vida, vidaMax,
                             nome + " (nv " + nivel + ")", id == meuId);
@@ -287,7 +287,7 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
             boolean souEu = Integer.parseInt(c[1]) == meuId;
             if (i >= 5 && !souEu) continue;      // fora do top 5: so mostra a minha linha
 
-            String nome = c.length > 11 ? c[11] : "";
+            String nome = c[11];
             linha += 16;
             g.setColor(souEu ? new Color(30, 130, 60) : Color.BLACK);
             g.drawString((i + 1) + ". " + nome, x, linha);
@@ -513,30 +513,27 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
 
     // ===================== TECLADO =====================
 
-    @Override
-    public void keyPressed(KeyEvent e) {
-        mudarTecla(e.getKeyCode(), true);
+    private class Teclado extends KeyAdapter {
+        @Override
+        public void keyPressed(KeyEvent e) {
+            mudarTecla(e.getKeyCode(), true);
 
-        // teclas 1 a 4: gastar ponto de upgrade (UPGRADE 0 a UPGRADE 3)
-        int tecla = e.getKeyCode();
-        if (tecla >= KeyEvent.VK_1 && tecla <= KeyEvent.VK_4) {
-            enviar("UPGRADE " + (tecla - KeyEvent.VK_1));
+            // teclas 1 a 4: gastar ponto de upgrade (UPGRADE 0 a UPGRADE 3)
+            int tecla = e.getKeyCode();
+            if (tecla >= KeyEvent.VK_1 && tecla <= KeyEvent.VK_4) {
+                enviar("UPGRADE " + (tecla - KeyEvent.VK_1));
+            }
+
+            // Z, X, C: escolher classe (o servidor ignora se ainda nao pode)
+            if (tecla == KeyEvent.VK_Z) enviar("CLASSE " + Jogador.DUPLO);
+            if (tecla == KeyEvent.VK_X) enviar("CLASSE " + Jogador.SNIPER);
+            if (tecla == KeyEvent.VK_C) enviar("CLASSE " + Jogador.METRALHADORA);
         }
 
-        // Z, X, C: escolher classe (o servidor ignora se ainda nao pode)
-        if (tecla == KeyEvent.VK_Z) enviar("CLASSE " + Jogador.DUPLO);
-        if (tecla == KeyEvent.VK_X) enviar("CLASSE " + Jogador.SNIPER);
-        if (tecla == KeyEvent.VK_C) enviar("CLASSE " + Jogador.METRALHADORA);
-    }
-
-    @Override
-    public void keyReleased(KeyEvent e) {
-        mudarTecla(e.getKeyCode(), false);
-    }
-
-    @Override
-    public void keyTyped(KeyEvent e) {
-        // nao usado
+        @Override
+        public void keyReleased(KeyEvent e) {
+            mudarTecla(e.getKeyCode(), false);
+        }
     }
 
     private void mudarTecla(int tecla, boolean apertada) {
@@ -583,42 +580,29 @@ public class TelaJogo extends JPanel implements KeyListener, MouseListener, Mous
         return null;
     }
 
-    @Override
-    public void mouseMoved(MouseEvent e) {
-        setCursor(Cursor.getPredefinedCursor(
-                comandoEm(e) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-        enviarMira(e);
-    }
+    private class Mouse extends MouseAdapter {
+        @Override
+        public void mouseMoved(MouseEvent e) {
+            setCursor(Cursor.getPredefinedCursor(
+                    comandoEm(e) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            enviarMira(e);
+        }
 
-    @Override
-    public void mouseDragged(MouseEvent e) {
-        enviarMira(e);
-    }
+        @Override
+        public void mouseDragged(MouseEvent e) {
+            enviarMira(e);
+        }
 
-    @Override
-    public void mousePressed(MouseEvent e) {
-        // clique em um botao da interface nao atira
-        String comando = comandoEm(e);
-        enviar(comando != null ? comando : "ATIRAR 1");
-    }
+        @Override
+        public void mousePressed(MouseEvent e) {
+            // clique em um botao da interface nao atira
+            String comando = comandoEm(e);
+            enviar(comando != null ? comando : "ATIRAR 1");
+        }
 
-    @Override
-    public void mouseReleased(MouseEvent e) {
-        enviar("ATIRAR 0");
-    }
-
-    @Override
-    public void mouseClicked(MouseEvent e) {
-        // nao usado
-    }
-
-    @Override
-    public void mouseEntered(MouseEvent e) {
-        // nao usado
-    }
-
-    @Override
-    public void mouseExited(MouseEvent e) {
-        // nao usado
+        @Override
+        public void mouseReleased(MouseEvent e) {
+            enviar("ATIRAR 0");
+        }
     }
 }
